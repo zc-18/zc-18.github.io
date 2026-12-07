@@ -100,7 +100,7 @@ export class PetExperience {
     this.host = document.createElement('section');
     this.host.id = 'cl-pet';
     this.host.hidden = true;
-    this.host.setAttribute('aria-label', '听雨轩 · 小狗的赛博雨夜庭院');
+    this.host.setAttribute('aria-label', '听雨轩 · 烟雨古巷茶轩');
 
     this.renderer = new THREE.WebGLRenderer({ alpha: false, antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.mobile ? 1.5 : 2));
@@ -120,11 +120,11 @@ export class PetExperience {
     this.hud = document.createElement('div');
     this.hud.className = 'cl-pet-hud';
     this.hud.hidden = true;
-    this.hud.innerHTML = `<div class="cl-pet-heading"><p>TINGYU COURTYARD · 赛博雨夜茶庭</p><h2>听雨轩</h2><div class="cl-pet-state">听雨发呆中</div></div>
+    this.hud.innerHTML = `<div class="cl-pet-heading"><p>TINGYU PAVILION · 烟雨古巷茶轩</p><h2>听雨轩</h2><div class="cl-pet-state">听雨发呆中</div></div>
       <div class="cl-pet-toptools">${button('follow', '锁定跟随小狗（拖动仍跟随）', 'follow', true)}${button('light', '切换晴雨（当前：雨夜听雨）', 'rain', true)}${button('sky', '俯瞰庭院全景', 'stars', false)}${button('orbit', '环绕欣赏', 'rotate', false)}${button('camera', '镜头复位', 'crosshairs')}${button('close', '回到博客', 'xmark')}</div>
       <div class="cl-pet-bottom"><div class="cl-pet-toast" role="status" aria-live="polite"></div>
       <div class="cl-pet-meters"><label class="cl-pet-meter">电量 <meter data-meter="energy" min="0" max="100" value="86"></meter></label><label class="cl-pet-meter">亲密 <meter data-meter="affection" min="0" max="100" value="12"></meter></label><span class="cl-pet-score">接球 0</span></div>
-      <div class="cl-pet-actions">${button('explore', '庭院漫游手册', 'stars')}${button('pet', '摸摸小狗', 'hand')}${button('ball', '抛球接球', 'baseball')}${button('charge', '正厅充能', 'bolt')}${button('sleep', '软榻小憩', 'bed', false)}${button('pause', '暂停自主漫步', 'pause', this.paused)}</div><p class="cl-pet-hint">${this.mobile ? '摇杆或点地面移动 · 双指缩放 · 点景物与门互动' : 'WASD 移动 · 拖动环顾听雨轩 · 点景物与门互动'}</p></div>
+      <div class="cl-pet-actions">${button('explore', '庭院漫游手册', 'stars')}${button('pet', '摸摸小狗', 'hand')}${button('ball', '抛球接球', 'baseball')}${button('charge', '正厅充能', 'bolt')}${button('sleep', '软榻小憩', 'bed', false)}${button('pause', '暂停自主漫步', 'pause', this.paused)}</div><p class="cl-pet-hint">${this.mobile ? '摇杆或点地面移动 · 双指缩放 · 点景物、书架与门互动' : 'WASD 移动 · E 键互动 · 拖动环顾 · 点击景物、藏书、友链与木门'}</p></div>
       <div class="cl-pet-joy" aria-label="虚拟方向摇杆"><div class="cl-pet-joy-knob"></div></div>`;
     this.hud.querySelector('[data-action="explore"]').setAttribute('aria-controls', 'cl-pet-explore');
     this.hud.querySelector('[data-action="explore"]').setAttribute('aria-expanded', 'false');
@@ -194,7 +194,7 @@ export class PetExperience {
       const blocks = [];
       if (this.world?.doors) {
         for (const d of Object.values(this.world.doors)) {
-          if (d && d.mix < .35 && d.blockBox) blocks.push(d.blockBox);
+          if (d && (!d.isOpen || d.mix < .72) && d.blockBox) blocks.push(d.blockBox);
         }
       }
       return blocks;
@@ -356,8 +356,17 @@ export class PetExperience {
           body.velocity.y = 0;
         }
       }
+      const activeSolids = this.ballSolids.slice();
+      if (this.world?.doors) {
+        for (const d of Object.values(this.world.doors)) {
+          if (d && (!d.isOpen || d.mix < .72) && d.blockBox) {
+            const [x0, x1, z0, z1] = d.blockBox;
+            activeSolids.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 2.8, z1)));
+          }
+        }
+      }
       for (let pass = 0; pass < 2; pass++) {
-        for (const box of this.ballSolids) {
+        for (const box of activeSolids) {
           ballPoint.copy(body.position);
           box.clampPoint(ballPoint, nearest);
           normal.subVectors(ballPoint, nearest);
@@ -474,7 +483,7 @@ export class PetExperience {
       const wallDist = wallBlocker ? wallBlocker.distance : Infinity;
 
       const candidates = [];
-      for (const planeY of [.468, .44, .34, 0]) {
+      for (const planeY of [.613, .468, .44, .34, 0]) {
         const pt = new THREE.Vector3();
         if (!this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY), pt)) continue;
         if (Math.abs(pt.x) > 15.9 || Math.abs(pt.z) > 15.9) continue;
@@ -487,7 +496,12 @@ export class PetExperience {
       }
       candidates.sort((a, b) => a.dist - b.dist);
       const chosen = candidates[0];
-      if (chosen && this.navigation.isFree(chosen.pt)) {
+      if (chosen && this.navigation.isFree(chosen.pt, PET_RADIUS, { respectDoors: true })) {
+        const route = this.navigation.findPath(this.cat.root.position, chosen.pt, { respectDoors: true });
+        if (!route.reachable) {
+          this.toast('那扇木门正关着呢 · 点击木门或按 E 键推开再过去吧');
+          return;
+        }
         this.play.interrupt(() => {
           this.target.copy(chosen.pt);
           this.manualMove = true;
@@ -505,8 +519,13 @@ export class PetExperience {
 
     window.addEventListener('keydown', e => {
       if (!this.room) return;
+      if (e.code === 'KeyE' && !e.repeat && !isTypingTarget(document.activeElement) && !this.play.hasOpenModal()) {
+        e.preventDefault();
+        this.play.interactNearest();
+        return;
+      }
       if (MOVE_KEYS.has(e.code) || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        if (isTypingTarget(document.activeElement)) return;
+        if (isTypingTarget(document.activeElement) || this.play.hasOpenModal()) return;
         this.keys.add(e.code);
         if (MOVE_KEYS.has(e.code)) e.preventDefault();
       }
@@ -558,7 +577,9 @@ export class PetExperience {
     this.host.addEventListener('keydown', e => {
       if (e.key === 'Escape' && this.room) {
         e.preventDefault();
-        if (!this.play.panel.hidden) {
+        if (this.play.hasOpenModal()) {
+          this.play.closeModals();
+        } else if (!this.play.panel.hidden) {
           this.play.closePanel();
           this.host.querySelector('[data-action="explore"]').focus();
         } else this.close();
@@ -645,6 +666,7 @@ export class PetExperience {
     this.cat.resetMotion(true);
     this.falling = null;
     this.respawnDrop = null;
+    this._inSecretYard = false;
     this.moveVelocity.set(0, 0, 0);
     this.turnSpeed = 0;
     this.setState('idle', 4);
@@ -706,8 +728,8 @@ export class PetExperience {
     this._lastLowPower = this.lowPower;
     this.host.style.setProperty('--pet-height', innerHeight + 'px');
     this.host.querySelector('.cl-pet-hint').textContent = this.mobile
-      ? '左下摇杆/点地面移动 · 双指缩放 · 点景物或门互动'
-      : 'WASD 操控小狗 · 拖动环顾 · 滚轮缩放 · 点击景物或门互动';
+      ? '左下摇杆/点地面移动 · 双指缩放 · 点景物、书架或门互动'
+      : 'WASD 操控小狗 · E 键互动 · 拖动环顾 · 点击景物、藏书、友链或木门';
     const dpr = Math.min(devicePixelRatio, this.lowPower ? 1 : this.mobile ? 1.5 : 2);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
@@ -799,6 +821,14 @@ export class PetExperience {
       this.play.interrupt(() => this.throwBall());
     }
     if (action === 'charge') {
+      const route = this.navigation.findPath(this.cat.root.position, this.dockApproach, { respectDoors: true });
+      if (!route.reachable) {
+        const blocker = this.play.findBlockingDoor(this.cat.root.position, this.dockApproach);
+        if (blocker) {
+          this.play.toggleDoor(blocker, true, false, () => this.command('charge'));
+          return;
+        }
+      }
       this.play.interrupt(() => {
         this.target.copy(this.dockApproach);
         this.setState('dock');
@@ -829,11 +859,11 @@ export class PetExperience {
     // Pick a guaranteed reachable, clear walkable landing spot 3.4..6.8m away on the same floor level
     const candidates = this.navigation.nodes.filter(node => {
       const d = Math.hypot(node.point.x - position.x, node.point.z - position.z);
-      return d > 3.4 && d < 6.8 && Math.abs(node.point.y - position.y) < .12 && this.navigation.clearLine(position, node.point);
+      return d > 3.4 && d < 6.8 && Math.abs(node.point.y - position.y) < .12 && this.navigation.clearLine(position, node.point, PET_RADIUS, true);
     });
     const fallback = this.navigation.nodes.filter(node => {
       const d = Math.hypot(node.point.x - position.x, node.point.z - position.z);
-      return d > 2.2 && d < 8.0 && Math.abs(node.point.y - position.y) < .5;
+      return d > 2.2 && d < 8.0 && Math.abs(node.point.y - position.y) < .5 && this.navigation.findPath(position, node.point, { respectDoors: true }).reachable;
     });
     const destination = (candidates.length
       ? candidates[Math.floor(Math.random() * candidates.length)].point
@@ -934,15 +964,22 @@ export class PetExperience {
   moveTo(target, dt, maxSpeed, faceTarget = null) {
     const position = this.cat.root.position;
     if (target && (!this.pathTarget || this.pathTarget.distanceTo(target) > .45 || this.pathState !== this.state)) {
-      this.path = this.navigation.path(position, target);
+      const route = this.navigation.findPath(position, target, { respectDoors: true });
+      this.path = route.reachable ? route.points : [];
       this.pathTarget = target.clone();
       this.pathState = this.state;
+      if (!route.reachable && this.state === 'wander') {
+        this.manualMove = false;
+        this.marker.visible = false;
+        this.setState('idle', 2.5);
+        return 0;
+      }
     }
     if (target) {
       while (
         this.path.length > 1 &&
         Math.hypot(position.x - this.path[0].x, position.z - this.path[0].z) < .32 &&
-        this.navigation.clearLine(position, this.path[1])
+        this.navigation.clearLine(position, this.path[1], PET_RADIUS, true)
       ) {
         this.path.shift();
       }
@@ -981,7 +1018,7 @@ export class PetExperience {
     const blend = 1 - Math.exp(-dt * damping);
     const step = this.moveVelocity.clone().multiplyScalar(blend / damping).addScaledVector(delta, dt - blend / damping);
     const before = position.clone();
-    this.navigation.move(position, step);
+    this.navigation.move(position, step, { respectDoors: true });
     this.moveVelocity.lerp(delta, blend);
 
     const stepXZ = step.x * step.x + step.z * step.z;
@@ -1061,10 +1098,21 @@ export class PetExperience {
 
     const position = this.cat.root.position;
     const before = position.clone();
-    // Unbounded WASD movement: ZERO outer air wall! Walking past ±16.08 falls & respawns at courtyard center.
-    this.navigation.move(position, this.moveVelocity.clone().multiplyScalar(dt), { unbounded: true, respectDoors: true });
+    // Unbounded WASD movement: ZERO outer air wall, solid closed doors!
+    const wantStep = this.moveVelocity.clone().multiplyScalar(dt);
+    this.navigation.move(position, wantStep, { unbounded: true, respectDoors: true });
 
     const movedXZ = (position.x - before.x) ** 2 + (position.z - before.z) ** 2;
+    const wantXZ = wantStep.x * wantStep.x + wantStep.z * wantStep.z;
+    if (wantXZ > .00001 && movedXZ < wantXZ * .16 && this.time > (this._nextDoorHint || 0)) {
+      for (const d of Object.values(this.world?.doors || {})) {
+        if (d && (!d.isOpen || d.mix < .72) && Math.hypot(position.x - d.center.x, position.z - d.center.z) < 1.55) {
+          this._nextDoorHint = this.time + 2.4;
+          this.toast(`${d.label}正关着呢 · 点击木门或按 E 键让小狗推开`);
+          break;
+        }
+      }
+    }
     const actualSpeed = dt > 0 ? Math.sqrt(movedXZ) / dt : 0;
     if (actualSpeed > .42 && !this.reduced && this.time > (this.nextStepSplash || 0)) {
       this.nextStepSplash = this.time + Math.max(.2, .42 / actualSpeed);
@@ -1363,6 +1411,18 @@ export class PetExperience {
     this.contactShadow.visible = !this.play.transfer && !this.play.perchTransfer && !this.falling;
 
     this.cameraDirector.update(dt);
+    // Detect crossing through the Cyber Vortex Portal (x ≈ 7.0, z = -13.0) into/out of the Secret Sanctuary!
+    const inSecretNow = position.x > 4.65 && position.x < 9.35 && position.z > -12.85 && position.z < -5.35;
+    if (this._inSecretYard !== undefined && inSecretNow !== this._inSecretYard && Math.abs(position.x - 7.0) < 1.35) {
+      this.world.secret?.triggerPortalPulse();
+      this.world.fx.spawnSplash(7.0, .01, -13.0, 1.35, this.time);
+      this.play.audio.tone(inSecretNow ? 587.33 : 440, .18, .15);
+      setTimeout(() => this.room && this.play.audio.tone(inSecretNow ? 880 : 523.25, .28, .14), 100);
+      this.toast(inSecretNow
+        ? '✦ 穿过赛博虫洞，进入「友链星渊」！点击浮空星碑可拜访好友博客'
+        : '穿过星渊虫洞，回到听雨轩幽深古巷');
+    }
+    this._inSecretYard = inSecretNow;
     this.world.update(this.time, dt, { reduced: this.reduced, mouthPos: mouth });
     this.dockRing.material.emissiveIntensity = this.state === 'charging' ? 2.4 + Math.sin(this.time * 4) * .6 : 1.4;
     this.marker.material.opacity = .58 + Math.sin(this.time * 4.5) * .22;

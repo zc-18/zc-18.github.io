@@ -19,7 +19,8 @@ const MESSAGES = {
   gate: '听雨轩门迎客来 · 欢迎回到雨夜小院',
   stall: '南街茶摊热气腾腾 · 电量 +14',
   holo: '全息门廊倒映青石板，通往深巷茶廊的赛博夜色真好看',
-  alley: '走进深巷茶廊，赛博茶终端与暖灯相映成趣 · 电量 +14'
+  alley: '走进深巷茶廊，赛博茶终端与暖灯相映成趣 · 电量 +14',
+  sanctuary: '穿过星渊虫洞，浑天仪、祈愿晶树与五位好友的星碑正熠熠生辉！'
 };
 
 export class RoomPlay {
@@ -124,6 +125,37 @@ export class RoomPlay {
     this.progress.innerHTML = '<span></span><button type="button" data-action="cancel-activity" aria-label="停止当前活动">×</button><div><i></i></div>';
     pet.hud.append(this.progress);
 
+    // Interactive glassmorphic modal overlay (Friend-Link Jump Confirmation & Classical-Cyber Book Reader)
+    this.modalBackdrop = document.createElement('div');
+    this.modalBackdrop.className = 'cl-pet-modal-backdrop';
+    this.modalBackdrop.hidden = true;
+    this.modalBackdrop.setAttribute('role', 'dialog');
+    this.modalBackdrop.setAttribute('aria-modal', 'true');
+    this.modalBackdrop.addEventListener('click', e => {
+      if (e.target === this.modalBackdrop || e.target.closest('[data-modal-close]')) {
+        this.closeModals();
+        return;
+      }
+      const prevBtn = e.target.closest('[data-book-page="prev"]');
+      const nextBtn = e.target.closest('[data-book-page="next"]');
+      if (prevBtn && this.currentBook) {
+        this.currentBook.page = Math.max(0, this.currentBook.page - 1);
+        this.renderBookModal();
+        this.audio.tone(493.88, .12, .11);
+      } else if (nextBtn && this.currentBook) {
+        this.currentBook.page = Math.min(this.currentBook.book.pages.length - 1, this.currentBook.page + 1);
+        this.renderBookModal();
+        this.audio.tone(587.33, .12, .11);
+      } else if (e.target.closest('[data-friend-go]')) {
+        const name = e.target.closest('[data-friend-go]').dataset.friendGo;
+        this.closeModals();
+        this.pet.toast(`星门开启 · 正在新标签页拜访 ${name} 的博客 ↗`);
+      }
+    });
+    pet.hud.append(this.modalBackdrop);
+    this.currentBook = null;
+    this._timers = [];
+
     this.refresh();
     this.refreshAudio();
   }
@@ -148,24 +180,47 @@ export class RoomPlay {
     if (this.selectLabel) this.selectLabel.textContent = title;
   }
 
-  toggleDoor(doorId, forceOpen, quiet = false) {
+  toggleDoor(doorId, forceOpen, quiet = false, onComplete = null) {
     const door = this.pet.world?.doors?.[doorId];
     if (!door) return false;
     const targetOpen = forceOpen !== undefined ? Boolean(forceOpen) : !door.isOpen;
     if (quiet) {
       door.setOpen(targetOpen);
-      if (!targetOpen) door.ignoreAutoUntil = this.pet.time + 6.0;
+      if (!targetOpen) this.nudgeClearOfDoor(door);
       this.refreshDoors();
+      if (onComplete) onComplete();
       return true;
     }
-    if (targetOpen === door.isOpen && !this.doorTask) return true;
-    // Have the puppy run up to the door (from whichever side it's on!) and push it open or shut with its paw!
+    if (targetOpen === door.isOpen && !this.doorTask) {
+      if (onComplete) onComplete();
+      return true;
+    }
+    // Have the puppy run up to whichever side of the door is reachable and push it open or shut!
     this.interrupt(() => {
       const pos = this.pet.cat.root.position;
-      const dOut = door.approachOut ? Math.hypot(pos.x - door.approachOut.x, pos.z - door.approachOut.z) : Infinity;
-      const dIn = door.approachIn ? Math.hypot(pos.x - door.approachIn.x, pos.z - door.approachIn.z) : Infinity;
-      const rawApproach = (dIn < dOut ? door.approachIn : door.approachOut) || door.center;
-      const approach = this.pet.navigation.nearest(rawApproach);
+      const nav = this.pet.navigation;
+      const cands = [door.approachOut, door.approachIn].filter(Boolean).map(p => {
+        const pt = nav.nearest(p);
+        const route = nav.findPath(pos, pt, { respectDoors: true });
+        return { pt, reachable: route.reachable, dist: Math.hypot(pos.x - pt.x, pos.z - pt.z) };
+      });
+      cands.sort((a, b) => (b.reachable - a.reachable) || (a.dist - b.dist));
+      const chosen = cands[0];
+      if (!chosen || !chosen.reachable) {
+        // Fallback when all routes are blocked by another closed door: toggle directly if very close, else explain
+        if (Math.hypot(pos.x - door.center.x, pos.z - door.center.z) < 2.4) {
+          door.setOpen(targetOpen);
+          if (!targetOpen) this.nudgeClearOfDoor(door);
+          this.refreshDoors();
+          this.audio.tone(targetOpen ? 523.25 : 349.23, .22, .16);
+          this.pet.toast(targetOpen ? `已推开${door.label}` : `已掩上${door.label}`);
+          if (onComplete) onComplete();
+        } else {
+          this.pet.toast(`小狗被另一扇紧闭的木门挡住啦，先打开中间的门吧`);
+        }
+        return;
+      }
+      const approach = chosen.pt;
       this.doorTask = {
         doorId,
         door,
@@ -175,7 +230,8 @@ export class RoomPlay {
         stage: 'walk',
         start: this.pet.time,
         pushStart: 0,
-        toggled: false
+        toggled: false,
+        onComplete
       };
       this.pet.target.copy(approach);
       this.pet.setState('door');
@@ -185,6 +241,292 @@ export class RoomPlay {
       this.pet.toast(targetOpen ? `小狗跑去推开${door.label}` : `小狗跑去把${door.label}掩上`);
     });
     return true;
+  }
+
+  nudgeClearOfDoor(door) {
+    if (!door?.blockBox) return;
+    const pos = this.pet.cat.root.position;
+    const [x0, x1, z0, z1] = door.blockBox;
+    const pad = .32;
+    if (pos.x > x0 - pad && pos.x < x1 + pad && pos.z > z0 - pad && pos.z < z1 + pad) {
+      const cands = [door.approachOut, door.approachIn].filter(Boolean);
+      cands.sort((a, b) => Math.hypot(pos.x - a.x, pos.z - a.z) - Math.hypot(pos.x - b.x, pos.z - b.z));
+      if (cands[0]) {
+        pos.copy(cands[0]);
+        pos.y = this.pet.world.groundYAt(pos.x, pos.z);
+        this.pet.moveVelocity.set(0, 0, 0);
+      }
+    }
+  }
+
+  findBlockingDoor(from, to) {
+    const doors = this.pet.world?.doors;
+    if (!doors) return null;
+    const raw = this.pet.navigation.findPath(from, to, { respectDoors: false });
+    if (!raw.points?.length) return null;
+    const pts = [from, ...raw.points];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const steps = Math.max(4, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .22));
+      for (let s = 0; s <= steps; s++) {
+        const u = s / steps;
+        const x = a.x + (b.x - a.x) * u;
+        const z = a.z + (b.z - a.z) * u;
+        for (const [id, door] of Object.entries(doors)) {
+          if (!door || door.isOpen || !door.blockBox) continue;
+          const [x0, x1, z0, z1] = door.blockBox;
+          if (x >= x0 - .28 && x <= x1 + .28 && z >= z0 - .28 && z <= z1 + .28) {
+            return id;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  hasOpenModal() {
+    return Boolean(this.modalBackdrop && !this.modalBackdrop.hidden);
+  }
+
+  closeModals() {
+    if (!this.modalBackdrop || this.modalBackdrop.hidden) return;
+    this.modalBackdrop.hidden = true;
+    this.modalBackdrop.innerHTML = '';
+    if (this.currentBook) {
+      this.currentBook = null;
+      this.pet.world?.secret?.setActiveBook(null);
+    }
+    this.pet.renderer?.domElement?.focus({ preventScroll: true });
+  }
+
+  openFriendModal(friendKey) {
+    const friends = this.pet.world?.secret?.friends;
+    const f = friends?.find(it => it.key === friendKey);
+    if (!f) return;
+    this.closePanel();
+    this.currentBook = null;
+    this.pet.world?.secret?.setActiveBook(null);
+    this.audio.tone(587.33, .16, .14);
+    this._schedule(() => this.audio.tone(880, .24, .14), 95);
+
+    this.modalBackdrop.innerHTML = `
+      <div class="cl-pet-friend-modal" style="--friend-accent: ${f.accent}">
+        <button type="button" class="cl-pet-close-btn cl-pet-modal-x" data-modal-close aria-label="关闭弹窗">×</button>
+        <div class="cl-pet-friend-badge">✦ 星渊友链 · 跨次元星门 ✦</div>
+        <div class="cl-pet-friend-avatar-wrap">
+          <img src="${f.avatar}" alt="${f.name}" loading="eager" decoding="async">
+        </div>
+        <h3 class="cl-pet-friend-name">${f.name}</h3>
+        <p class="cl-pet-friend-desc">${f.desc}</p>
+        <div class="cl-pet-friend-url">${f.url}</div>
+        <p class="cl-pet-friend-ask">是否穿过赛博虫洞，前往拜访这位好友的博客？</p>
+        <div class="cl-pet-modal-actions">
+          <a class="cl-pet-modal-primary" href="${f.url}" target="_blank" rel="noopener noreferrer" data-friend-go="${f.name}">前往拜访 ↗</a>
+          <button type="button" class="cl-pet-modal-secondary" data-modal-close>留在听雨轩</button>
+        </div>
+      </div>`;
+    this.modalBackdrop.hidden = false;
+    this.modalBackdrop.querySelector('.cl-pet-modal-primary')?.focus();
+  }
+
+  openBookModal(bookId) {
+    const books = this.pet.world?.secret?.books;
+    const book = books?.find(b => b.id === bookId);
+    if (!book) return;
+    this.closePanel();
+    this.currentBook = { book, page: 0 };
+    this.pet.world?.secret?.setActiveBook(book.id);
+    this.audio.tone(523.25, .15, .13);
+    this._schedule(() => this.audio.tone(659.25, .20, .12), 85);
+    this.pet.stats.affection = Math.min(100, this.pet.stats.affection + 2);
+    this.pet.toast(`从${book.location}取下了${book.title}`);
+    this.renderBookModal();
+    this.modalBackdrop.hidden = false;
+    this.modalBackdrop.querySelector('[data-modal-close]')?.focus();
+  }
+
+  renderBookModal() {
+    if (!this.currentBook) return;
+    const { book, page } = this.currentBook;
+    const total = book.pages.length;
+    const textHtml = (book.pages[page] || '')
+      .split('\n\n')
+      .map(para => `<p>${para.replace(/\n/g, '<br>')}</p>`)
+      .join('');
+    this.modalBackdrop.innerHTML = `
+      <div class="cl-pet-book-modal" style="--book-accent: ${book.accent}">
+        <div class="cl-pet-book-head">
+          <div class="cl-pet-book-meta">
+            <span class="cl-pet-book-tag">${book.tag}</span>
+            <span class="cl-pet-book-loc">${book.location}</span>
+          </div>
+          <button type="button" class="cl-pet-close-btn" data-modal-close aria-label="放回书架">×</button>
+        </div>
+        <h3 class="cl-pet-book-title">${book.title}</h3>
+        <div class="cl-pet-book-body">${textHtml}</div>
+        <div class="cl-pet-book-foot">
+          <div class="cl-pet-book-pager">
+            <button type="button" data-book-page="prev" ${page <= 0 ? 'disabled' : ''}>← 上一页</button>
+            <span>第 ${page + 1} / ${total} 页</span>
+            <button type="button" data-book-page="next" ${page >= total - 1 ? 'disabled' : ''}>下一页 →</button>
+          </div>
+          <div class="cl-pet-book-foot-right">
+            ${book.link ? `<a class="cl-pet-book-link" href="${book.link}" target="_blank" rel="noopener noreferrer">${book.linkLabel || '前往专栏 ↗'}</a>` : ''}
+            <button type="button" class="cl-pet-modal-secondary" data-modal-close>放回书架</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  _schedule(fn, ms) {
+    const id = setTimeout(() => {
+      this._timers = this._timers.filter(t => t !== id);
+      if (this.pet.room) fn();
+    }, ms);
+    this._timers.push(id);
+  }
+
+  interactSecretProp(propKey) {
+    const pet = this.pet;
+    const secret = pet.world?.secret;
+    if (!secret) return false;
+    if (propKey === 'portal') {
+      secret.triggerPortalPulse();
+      const inSecret = pet.cat.root.position.z > -13.0 && pet.cat.root.position.x > 4.5 && pet.cat.root.position.x < 9.5;
+      const dest = inSecret ? new THREE.Vector3(7.0, 0, -14.35) : new THREE.Vector3(7.0, 0, -11.35);
+      const route = pet.navigation.findPath(pet.cat.root.position, dest, { respectDoors: true });
+      if (!route.reachable) {
+        const blocker = this.findBlockingDoor(pet.cat.root.position, dest);
+        if (blocker) {
+          this.toggleDoor(blocker, true, false, () => this.interactSecretProp('portal'));
+          return true;
+        }
+      }
+      this.interrupt(() => {
+        pet.target.copy(dest);
+        pet.manualMove = true;
+        pet.setState('wander');
+        pet.marker.position.set(dest.x, .025, dest.z);
+        pet.marker.visible = true;
+        this.audio.tone(523.25, .14, .14);
+        this._schedule(() => this.audio.tone(659.25, .16, .14), 80);
+        this._schedule(() => this.audio.tone(783.99, .22, .14), 160);
+        pet.toast(inSecret ? '小狗穿过虫洞，返回幽深古巷 ✦' : '小狗奔向赛博虫洞，即将踏入「友链星渊」！');
+      });
+      return true;
+    }
+    if (propKey === 'armillary') {
+      secret.triggerArmillary();
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this._schedule(() => this.audio.tone(f, .28, .13), i * 85));
+      pet.stats.affection = Math.min(100, pet.stats.affection + 2);
+      pet.toast('浑天仪三轴星轨加速共振，青金星象照亮星渊 ✦');
+      pet.save();
+      return true;
+    }
+    if (propKey === 'wishingTree') {
+      secret.triggerWishingTree();
+      this.audio.tone(587.33, .22, .15);
+      this._schedule(() => this.audio.tone(880, .34, .14), 110);
+      pet.stats.affection = Math.min(100, pet.stats.affection + 2);
+      pet.toast('一盏孔明灯从晶簇祈愿树缓缓升空，愿你心想事成 ✦');
+      pet.save();
+      return true;
+    }
+    if (propKey === 'gachapon') {
+      const fortune = secret.triggerGachapon();
+      this.audio.tone(392, .10, .13);
+      this._schedule(() => this.audio.tone(523.25, .12, .14), 110);
+      this._schedule(() => this.audio.tone(783.99, .26, .16), 230);
+      pet.stats.affection = Math.min(100, pet.stats.affection + 3);
+      pet.stats.energy = Math.min(100, pet.stats.energy + 6);
+      pet.toast(fortune);
+      pet.save();
+      return true;
+    }
+    if (propKey === 'windChime') {
+      secret.triggerWindChime();
+      [1046.5, 1318.5, 1567.98, 1174.66].forEach((f, i) => this._schedule(() => this.audio.tone(f, .32, .11), i * 115));
+      pet.toast('青铜檐铃随雨风轻荡，叮咚清音绕梁不绝 ♫');
+      return true;
+    }
+    if (propKey === 'guqin') {
+      secret.triggerGuqin();
+      // Classic Chinese pentatonic Guqin motif (宫商角徵羽: C4 D4 E4 G4 A4 C5)
+      [261.63, 293.66, 329.63, 392.00, 440.00, 523.25].forEach((f, i) => {
+        this._schedule(() => this.audio.tone(f, .45, .15), i * 210);
+      });
+      pet.stats.affection = Math.min(100, pet.stats.affection + 2);
+      pet.toast('轻抚西斋七弦古琴，一曲《烟雨清商》悠然淌出 ♫');
+      pet.save();
+      return true;
+    }
+    if (propKey === 'lionWest' || propKey === 'lionEast') {
+      secret.triggerLion(propKey === 'lionWest' ? 'west' : 'east');
+      this.audio.tone(220, .35, .15);
+      this._schedule(() => this.audio.tone(329.63, .38, .14), 120);
+      pet.stats.affection = Math.min(100, pet.stats.affection + 2);
+      pet.toast(propKey === 'lionWest'
+        ? '轻抚西侧雄狮绣球，石狮口中含珠生辉 · 鸿运纳福！'
+        : '东侧雌狮携幼狮温顺致意，小狗开心地摇起尾巴啦！');
+      pet.save();
+      return true;
+    }
+    if (propKey === 'vending') {
+      secret.triggerVending();
+      this.audio.tone(440, .10, .13);
+      this._schedule(() => this.audio.tone(659.25, .20, .15), 110);
+      pet.stats.energy = Math.min(100, pet.stats.energy + 10);
+      pet.toast('咔哒！赛博茶饮机送出一罐冰镇桂花乌龙 · 电量 +10');
+      pet.save();
+      return true;
+    }
+    return false;
+  }
+
+  interactNearest() {
+    const pet = this.pet;
+    const pos = pet.cat.root.position;
+    let best = null;
+    const consider = (dist, run) => {
+      if (!best || dist < best.dist) best = { dist, run };
+    };
+    // 1. Nearby doors (priority for E key!)
+    for (const [id, door] of Object.entries(pet.world?.doors || {})) {
+      const d = Math.hypot(pos.x - door.center.x, pos.z - door.center.z);
+      if (d < 2.35) consider(d - .25, () => this.toggleDoor(id));
+    }
+    // 2. Nearby interactive books
+    for (const b of pet.world?.secret?.books || []) {
+      const d = Math.hypot(pos.x - b.pos[0], pos.z - b.pos[2]);
+      if (d < 2.15) consider(d, () => this.openBookModal(b.id));
+    }
+    // 3. Nearby friend shrines
+    for (const f of pet.world?.secret?.friends || []) {
+      const d = Math.hypot(pos.x - f.pos[0], pos.z - f.pos[2]);
+      if (d < 2.1) consider(d, () => this.openFriendModal(f.key));
+    }
+    // 4. Nearby secret props
+    const propCoords = [
+      ['portal', 7.0, -13.0, 2.3],
+      ['armillary', 7.0, -9.1, 2.1],
+      ['wishingTree', 5.42, -5.92, 2.1],
+      ['gachapon', 8.58, -5.92, 2.1],
+      ['windChime', -4.0, -5.1, 2.2],
+      ['guqin', -8.92, -12.36, 2.1],
+      ['lionWest', -4.35, 8.25, 2.2],
+      ['lionEast', .85, 8.25, 2.2],
+      ['vending', 7.0, 5.2, 2.1]
+    ];
+    for (const [key, x, z, maxD] of propCoords) {
+      const d = Math.hypot(pos.x - x, pos.z - z);
+      if (d < maxD) consider(d, () => this.interactSecretProp(key));
+    }
+    if (best) {
+      best.run();
+      return true;
+    }
+    pet.toast('走近木门、书架藏书、友链星碑或景物时按 E 即可互动');
+    return false;
   }
 
   refreshDoors() {
@@ -265,6 +607,17 @@ export class RoomPlay {
   visit(id, automatic = false) {
     const item = this.items.find(entry => entry.id === id);
     if (!item) return;
+    const route = this.pet.navigation.findPath(this.pet.cat.root.position, item.approach, { respectDoors: true });
+    if (!route.reachable) {
+      if (automatic) return; // Autonomous wander respects closed doors!
+      const blocker = this.findBlockingDoor(this.pet.cat.root.position, item.approach);
+      if (blocker) {
+        this.toggleDoor(blocker, true, false, () => this.visit(id, false));
+        return;
+      }
+      this.pet.toast('前方的木门紧闭着，先推开门再去看看吧');
+      return;
+    }
     if (item.unlockAudio && !automatic && !this.audio.enabled) this.audio.setEnabled(true);
     this.interrupt(() => {
       this.active = item;
@@ -439,7 +792,7 @@ export class RoomPlay {
       }
     }
 
-    let object = hit?.object, id, bubble, treasure, dog, command, doorId;
+    let object = hit?.object, id, bubble, treasure, dog, command, doorId, friendKey, bookId, secretProp, customTitle;
     while (object) {
       id ||= object.userData.activityId || object.userData.activity;
       bubble ??= object.userData.bubbleIndex ?? object.userData.bubble;
@@ -447,6 +800,10 @@ export class RoomPlay {
       dog ||= object === pet.cat.root;
       command ||= object.userData.activityCommand;
       doorId ||= object.userData.doorId;
+      friendKey ||= object.userData.friendKey;
+      bookId ||= object.userData.bookId;
+      secretProp ||= object.userData.secretProp;
+      customTitle ||= object.userData.activityTitle;
       object = object.parent;
     }
 
@@ -456,11 +813,13 @@ export class RoomPlay {
       ? '摸摸小狗'
       : door
         ? (door.isOpen ? `轻掩${door.label}` : `推开${door.label}`)
-        : item?.label || (command ? '灵枢充能座' : bubble !== undefined ? '点亮祈愿流萤 +1' : treasure !== undefined ? '去拾取这盏星灯' : '');
+        : friendKey || bookId || secretProp
+          ? (customTitle || '互动景物')
+          : item?.label || (command ? '灵枢充能座' : bubble !== undefined ? '点亮祈愿流萤 +1' : treasure !== undefined ? '去拾取这盏星灯' : '');
 
-    this.tooltip.hidden = !label || !this.panel.hidden || event.pointerType === 'touch';
+    this.tooltip.hidden = !label || !this.panel.hidden || this.hasOpenModal() || event.pointerType === 'touch';
     this.tooltip.textContent = label;
-    this.tooltip.style.left = Math.min(innerWidth - 170, Math.max(12, event.clientX + 16)) + 'px';
+    this.tooltip.style.left = Math.min(innerWidth - 200, Math.max(12, event.clientX + 16)) + 'px';
     this.tooltip.style.top = Math.min(innerHeight - 44, event.clientY + 20) + 'px';
     pet.renderer.domElement.style.cursor = label ? 'pointer' : 'grab';
 
@@ -468,6 +827,9 @@ export class RoomPlay {
     this.tooltip.hidden = true;
     if (dog) { pet.command('pet'); return true; }
     if (door) { this.toggleDoor(doorId); return true; }
+    if (friendKey) { this.openFriendModal(friendKey); return true; }
+    if (bookId) { this.openBookModal(bookId); return true; }
+    if (secretProp) { this.interactSecretProp(secretProp); return true; }
     if (command) { pet.command(command); return true; }
     if (bubble !== undefined) {
       if (this.props.popOrb(bubble, pet.time, pet.world.fx)) {
@@ -650,7 +1012,7 @@ export class RoomPlay {
         if (pushElapsed >= .24 && !task.toggled) {
           task.toggled = true;
           task.door.setOpen(task.targetOpen);
-          if (!task.targetOpen) task.door.ignoreAutoUntil = pet.time + 6.0;
+          if (!task.targetOpen) this.nudgeClearOfDoor(task.door);
           this.refreshDoors();
           this.audio.tone(task.targetOpen ? 523.25 : 349.23, .22, .16);
           pet.toast(task.targetOpen
@@ -658,9 +1020,11 @@ export class RoomPlay {
             : `小狗抬起小爪，把${task.door.label}轻轻掩上啦`);
         }
         if (pushElapsed >= .96) {
+          const cb = task.onComplete;
           this.doorTask = null;
           pet.setState('idle', 3);
           pet.cameraDirector.release();
+          if (cb) cb();
         }
       }
     } else if (pet.state === 'trick' && this.trick) {
@@ -777,20 +1141,6 @@ export class RoomPlay {
     const isRain = pet.world.getWeather() === 'rain';
     this.audio.update(isRain || Boolean(this.onBed && this.restPhase !== 'wake'), isRain ? 1 : 0);
     this.props.setMusic(this.audio.playing);
-    // Smart puppy proximity auto-open: respects ignoreAutoUntil cooldown after deliberate close!
-    if (pet.world?.doors && !pet.falling) {
-      for (const [id, door] of Object.entries(pet.world.doors)) {
-        if (!door.isOpen && this.doorTask?.doorId !== id && pet.time >= (door.ignoreAutoUntil || 0)) {
-          const dist = Math.hypot(position.x - door.center.x, position.z - door.center.z);
-          if (dist < 1.48) {
-            door.setOpen(true);
-            this.refreshDoors();
-            this.audio.tone(523.25, .2, .14);
-            pet.toast(`小狗轻轻推开了${door.label}`);
-          }
-        }
-      }
-    }
     return { handled, speed, pose, jumpProgress };
   }
 
@@ -834,7 +1184,10 @@ export class RoomPlay {
   }
 
   close() {
+    this.closeModals();
     this.closePanel();
+    for (const id of this._timers || []) clearTimeout(id);
+    this._timers = [];
     if (this.onDocPointerDown) document.removeEventListener('pointerdown', this.onDocPointerDown);
     if (this.onDocKeyDown) document.removeEventListener('keydown', this.onDocKeyDown, true);
     this.audio.setActive(false);

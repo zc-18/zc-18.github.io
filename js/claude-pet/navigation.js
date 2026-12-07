@@ -96,7 +96,7 @@ export class RoomNavigation {
     return true;
   }
 
-  clearLine(a, b, radius = PET_RADIUS) {
+  clearLine(a, b, radius = PET_RADIUS, respectDoors = false) {
     const dx = b.x - a.x, dz = b.z - a.z;
     const dist = Math.hypot(dx, dz);
     const steps = Math.max(1, Math.ceil(dist / .16));
@@ -111,24 +111,27 @@ export class RoomNavigation {
       if (Math.abs(sy - prevY) > .24) return false;
       prevY = sy;
       sample.set(sx, sy, sz);
-      if (!this.isFree(sample, radius)) return false;
+      if (!this.isFree(sample, radius, { respectDoors })) return false;
     }
     return true;
   }
 
-  nearestNode(point) {
-    let best = this.nodes[0];
+  nearestNode(point, { respectDoors = false } = {}) {
+    let best = null;
     let bestDist = Infinity;
     for (let i = 0; i < this.nodes.length; i++) {
-      const p = this.nodes[i].point;
+      const node = this.nodes[i];
+      const p = node.point;
       const dx = p.x - point.x, dz = p.z - point.z;
       const d = dx * dx + dz * dz;
-      if (d < bestDist) {
-        best = this.nodes[i];
-        bestDist = d;
+      if (d >= bestDist) continue;
+      if (respectDoors && (!this.isFree(p, PET_RADIUS, { respectDoors: true }) || !this.clearLine(point, p, PET_RADIUS, true))) {
+        continue;
       }
+      best = node;
+      bestDist = d;
     }
-    return best;
+    return best || (!respectDoors ? this.nodes[0] : null);
   }
 
   nearest(point) {
@@ -150,14 +153,19 @@ export class RoomNavigation {
     return pool[Math.floor(Math.random() * pool.length)].point.clone();
   }
 
-  path(from, destination) {
+  findPath(from, destination, { respectDoors = true } = {}) {
     const startPt = new THREE.Vector3(from.x, this.yAt(from.x, from.z), from.z);
     const goal = this.nearest(destination);
-    if (this.clearLine(startPt, goal)) return [goal];
+    if (this.clearLine(startPt, goal, PET_RADIUS, respectDoors)) {
+      return { points: [goal], reachable: true };
+    }
 
-    const start = this.nearestNode(startPt);
-    const end = this.nearestNode(goal);
-    if (!start || !end) return [goal];
+    const start = this.nearestNode(startPt, { respectDoors });
+    const end = this.nearestNode(goal, { respectDoors });
+    if (!start || !end) return { points: [startPt], reachable: false };
+    if (respectDoors && !this.isFree(goal, PET_RADIUS, { respectDoors: true })) {
+      return { points: [startPt], reachable: false };
+    }
 
     const open = new Set([start]);
     const closed = new Set();
@@ -172,6 +180,9 @@ export class RoomNavigation {
         if (f < smallest) { current = node; smallest = f; }
       }
       if (current === end) {
+        if (respectDoors && !this.clearLine(end.point, goal, PET_RADIUS, true)) {
+          return { points: [startPt], reachable: false };
+        }
         const points = [goal];
         for (let node = end; node; node = previous.get(node)) points.unshift(node.point.clone());
         // Greedy visibility smoothing keeps trajectories natural and continuous.
@@ -180,18 +191,19 @@ export class RoomNavigation {
         for (let i = 0; i < points.length;) {
           let farthest = i;
           for (let j = points.length - 1; j > i; j--) {
-            if (this.clearLine(anchor, points[j])) { farthest = j; break; }
+            if (this.clearLine(anchor, points[j], PET_RADIUS, respectDoors)) { farthest = j; break; }
           }
           smooth.push(points[farthest]);
           anchor = points[farthest];
           i = farthest + 1;
         }
-        return smooth;
+        return { points: smooth, reachable: true };
       }
       open.delete(current);
       closed.add(current);
       for (const next of current.neighbors) {
         if (closed.has(next)) continue;
+        if (respectDoors && !this.clearLine(current.point, next.point, PET_RADIUS, true)) continue;
         const stepDist = Math.hypot(current.point.x - next.point.x, current.point.z - next.point.z);
         const nextCost = cost.get(current) + stepDist;
         if (nextCost >= (cost.get(next) ?? Infinity)) continue;
@@ -201,10 +213,15 @@ export class RoomNavigation {
         open.add(next);
       }
     }
-    return [startPt];
+    return { points: [startPt], reachable: false };
+  }
+
+  path(from, destination, opts = {}) {
+    return this.findPath(from, destination, { respectDoors: opts.respectDoors !== false }).points;
   }
 
   move(position, displacement, opts = {}) {
+    const moveOpts = { respectDoors: true, ...opts };
     const dist = Math.hypot(displacement.x, displacement.z);
     const steps = Math.max(1, Math.ceil(dist / .05));
     const sx = displacement.x / steps, sz = displacement.z / steps;
@@ -213,20 +230,20 @@ export class RoomNavigation {
       const curY = this.yAt(position.x, position.z);
       candidate.set(position.x + sx, 0, position.z + sz);
       const ny = this.yAt(candidate.x, candidate.z);
-      if (this.isFree(candidate, PET_RADIUS, opts) && Math.abs(ny - curY) <= .24) {
+      if (this.isFree(candidate, PET_RADIUS, moveOpts) && Math.abs(ny - curY) <= .24) {
         position.x = candidate.x;
         position.z = candidate.z;
         position.y = ny;
       } else {
         candidate.set(position.x + sx, 0, position.z);
         const nyX = this.yAt(candidate.x, candidate.z);
-        if (this.isFree(candidate, PET_RADIUS, opts) && Math.abs(nyX - curY) <= .24) {
+        if (this.isFree(candidate, PET_RADIUS, moveOpts) && Math.abs(nyX - curY) <= .24) {
           position.x = candidate.x;
           position.y = nyX;
         }
         candidate.set(position.x, 0, position.z + sz);
         const nyZ = this.yAt(candidate.x, candidate.z);
-        if (this.isFree(candidate, PET_RADIUS, opts) && Math.abs(nyZ - curY) <= .24) {
+        if (this.isFree(candidate, PET_RADIUS, moveOpts) && Math.abs(nyZ - curY) <= .24) {
           position.z = candidate.z;
           position.y = nyZ;
         }

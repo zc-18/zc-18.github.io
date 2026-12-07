@@ -272,6 +272,63 @@ export function createSignMaterial(map, { gain = 1, additive = false, transparen
   return mat;
 }
 
+export function createVortexPortalMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: courtyardUniforms.time,
+      uBoost: { value: 0 }
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform float uTime, uBoost;
+      varying vec2 vUv;
+      ${GLSL_COMMON}
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float a = atan(p.y, p.x);
+        float t = uTime * (1.35 + uBoost * 1.4);
+
+        // Swirling logarithmic cyber vortex arms
+        float swirl1 = sin(a * 5.0 - log(r + 0.065) * 9.5 + t * 3.2);
+        float swirl2 = sin(a * 8.0 + log(r + 0.09) * 13.0 - t * 2.4);
+        float spiral = smoothstep(-0.25, 0.95, swirl1 * 0.65 + swirl2 * 0.35);
+
+        // Concentric pulsing dimensional rings + digital scanlines
+        float ring = pow(0.5 + 0.5 * sin(r * 24.0 - t * 5.2), 4.0) * smoothstep(0.12, 0.85, r);
+        float rim = smoothstep(0.62, 0.96, r) * (1.0 - smoothstep(0.95, 1.0, r));
+        float core = exp(-r * r * 11.5);
+
+        // Subtle animated cyber plasma & starlight dust
+        float angN = vnoise(vec2(a * 2.5 + t * 0.7, r * 7.0 - t * 1.6));
+        float sparks = pow(vnoise(vec2(a * 9.0 - t * 1.8, r * 16.0 - t * 2.6)), 6.0) * 2.4;
+
+        vec3 deepVoid = vec3(0.04, 0.06, 0.22);
+        vec3 cyan = vec3(0.18, 0.92, 1.0);
+        vec3 violet = vec3(0.58, 0.30, 1.0);
+        vec3 magenta = vec3(1.0, 0.28, 0.76);
+        vec3 gold = vec3(1.0, 0.84, 0.45);
+
+        vec3 col = mix(deepVoid, violet, smoothstep(0.08, 0.82, r) * (0.45 + 0.55 * angN));
+        col += cyan * spiral * (0.65 + 0.35 * (1.0 - r)) * 1.25;
+        col += magenta * ring * (0.55 + 0.45 * sin(a * 3.0 + t * 2.0));
+        col += mix(cyan, gold, 0.45 + 0.45 * sin(a * 4.0 - t * 2.5)) * rim * 2.4;
+        col += mix(vec3(0.85, 0.98, 1.0), gold, 0.38) * core * (1.65 + uBoost * 1.1);
+        col += vec3(0.85, 0.96, 1.0) * sparks * smoothstep(0.08, 0.92, r);
+        col *= 1.0 + uBoost * 0.55;
+
+        float edgeFade = 1.0 - smoothstep(0.88, 1.0, r);
+        float alpha = clamp((0.52 + spiral * 0.32 + rim * 0.45 + core * 0.55) * edgeFade, 0.0, 1.0);
+        gl_FragColor = vec4(col * edgeFade, alpha);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
+}
+
 export function createConeBeamMaterial(color, power, height) {
   return new THREE.ShaderMaterial({
     uniforms: {

@@ -255,7 +255,11 @@ export function buildOuterWallsAndGate(ctx) {
   buildWallCap(B, x0, LAYOUT.west.z1, x0, z1, H, T);
 
   buildWallRun(B, 'brick', westX, z0, LAYOUT.hall.x0, z0, 0, H, T, wallOpt);
-  buildWallRun(B, 'brick', LAYOUT.hall.x1, z0, x1 + .25, z0, 0, H, T, wallOpt);
+  // North back wall behind the hidden NE sanctuary: cut a clean Cyber Vortex Portal opening at x = 6.05..7.95 (center 7.0)!
+  buildWallRun(B, 'brick', LAYOUT.hall.x1, z0, x1 + .25, z0, 0, H, T, {
+    ...wallOpt,
+    open: [{ a: 1.55, b: 3.45, y0: 0, y1: 2.38 }]
+  });
   buildWallCap(B, westX, z0, LAYOUT.hall.x0, z0, H, T);
   buildWallCap(B, LAYOUT.hall.x1, z0, x1 + .25, z0, H, T);
 
@@ -333,7 +337,7 @@ export function buildOuterWallsAndGate(ctx) {
     center: [gx, .12, gz],
     approachOut: [gx, 0, gz + 1.48],
     approachIn: [gx, 0, gz - 1.25],
-    blockBox: [gx - 1.46, gx + 1.46, gz - .28, gz + .28],
+    blockBox: [gx - 1.55, gx + 1.55, gz - .34, gz + .34],
     leaves: [
       { x: gx - 1.38, y: .12, z: gz - .12, leafW, leafH, openRy: 1.66, closedRy: 0, doorOpt, extra: g => attachFu(g, false) },
       { x: gx + 1.38, y: .12, z: gz - .12, leafW, leafH, openRy: Math.PI - 1.66, closedRy: Math.PI, doorOpt, extra: g => attachFu(g, true) }
@@ -458,7 +462,7 @@ export function buildMainHall(ctx) {
     center: [-1.75, fl, z1 - .10],
     approachOut: [-1.75, fl, z1 + .62],
     approachIn: [-1.75, fl, z1 - 1.05],
-    blockBox: [-3.76, .26, z1 - .24, z1 + .20],
+    blockBox: [-3.82, .32, z1 - .32, z1 + .28],
     leaves: [
       { x: hingeL, y: fl, z: z1 - .12, leafW: dW, leafH: dH, openRy: 1.58, closedRy: 0, doorOpt: dOpt },
       { x: hingeR, y: fl, z: z1 - .12, leafW: dW, leafH: dH, openRy: Math.PI - 1.58, closedRy: Math.PI, doorOpt: dOpt }
@@ -511,6 +515,10 @@ export function buildMainHall(ctx) {
   }
   neon('neonC', [backDoorCx - .72, fl * .30 + .01, z0 - 1.22], [backDoorCx + .72, fl * .30 + .01, z0 - 1.22], 'cyan', .025);
   neon('neonC', [backDoorCx - .72, fl * .64 + .01, z0 - .86], [backDoorCx + .72, fl * .64 + .01, z0 - .86], 'cyan', .025);
+  // Carved timber doorway jambs & lintel around North Back Door
+  B.box('wood', .10, 2.24, .44, backDoorX - .03, fl, z0, { color: PALETTE.woodD });
+  B.box('wood', .10, 2.24, .44, backDoorX + 1.21, fl, z0, { color: PALETTE.woodD });
+  B.box('wood', 1.36, .12, .46, backDoorCx, fl + 2.18, z0, { color: PALETTE.woodD });
   buildInteractiveDoor(ctx, {
     id: 'hallBack',
     label: '正厅北后门',
@@ -519,10 +527,10 @@ export function buildMainHall(ctx) {
     center: [backDoorCx, fl, z0],
     approachOut: [backDoorCx, 0, z0 - 1.55],
     approachIn: [backDoorCx, fl, z0 + .95],
-    blockBox: [backDoorX - .06, backDoorX + 1.24, z0 - .26, z0 + .26],
+    blockBox: [backDoorX - .14, backDoorX + 1.32, z0 - .34, z0 + .34],
     leaves: [{
-      x: backDoorX, y: fl, z: z0 - .08, leafW: 1.18, leafH: 2.18,
-      openRy: -1.82, closedRy: 0,
+      x: backDoorX, y: fl, z: z0 - .18, leafW: 1.18, leafH: 2.18,
+      openRy: 1.42, closedRy: 0,
       doorOpt: { color: 7028524, panel: 1, cols: 2, rows: 3, paper: true, stud: false }
     }]
   });
@@ -632,7 +640,7 @@ export function buildMainHall(ctx) {
   });
   buildPedestal(B, frameAt(.62, inY, -6.95, -.55), 0, 0, 0);
   holo(tex('holoMenuTex'), .62, .83, .62, inY + 1.32, -6.95, { rx: -.5, ry: -.55, gain: 1.3, glitch: .4, fill: .1 });
-  sign(tex('teaPlaqueTex'), .66, .33, .62, inY + 2.35, z1 - .2, { ry: Math.PI, gain: 1.5, side: THREE.FrontSide });
+  sign(tex('teaPlaqueTex'), .66, .33, .62, inY + 2.35, z1 - .23, { ry: Math.PI, gain: 1.5, side: THREE.FrontSide });
 
   // Interior cyan neon cornice strips
   neon('neonC', [x0 + .5, 3.97, z0 + .3], [x1 - .5, 3.97, z0 + .3], 'cyan', .04);
@@ -738,7 +746,7 @@ export function buildEastTeaShop(ctx) {
     center: [x0 + .12, fl, z0 + 7.25],
     approachOut: [x0 - .78, .12, z0 + 7.25],
     approachIn: [x0 + .92, .34, z0 + 7.25],
-    blockBox: [x0 - .05, x0 + .35, z0 + 5.88, z0 + 8.62],
+    blockBox: [x0 - .16, x0 + .42, z0 + 5.82, z0 + 8.68],
     leaves: [
       { x: x0 + .12, y: fl, z: z0 + 5.92, leafW: 1.32, leafH: 2.70, openRy: -.04, closedRy: -Math.PI / 2, doorOpt },
       { x: x0 + .12, y: fl, z: z0 + 8.58, leafW: 1.32, leafH: 2.70, openRy: .06, closedRy: Math.PI / 2, doorOpt }
@@ -756,6 +764,10 @@ export function buildEastTeaShop(ctx) {
   }
   neon('neonC', [x1 + .88, .115, eastSideCz - .56], [x1 + .88, .115, eastSideCz + .56], 'cyan', .024);
   neon('neonC', [x1 + .54, .225, eastSideCz - .56], [x1 + .54, .225, eastSideCz + .56], 'cyan', .024);
+  // Carved timber doorway jambs & lintel + outward-swinging East Alley Side Door (zero wall clipping!)
+  B.box('wood', .44, 2.14, .09, x1, fl, z0 + .69, { color: PALETTE.woodD });
+  B.box('wood', .44, 2.14, .09, x1, fl, z0 + 1.71, { color: PALETTE.woodD });
+  B.box('wood', .46, .11, 1.12, x1, fl + 2.09, eastSideCz, { color: PALETTE.woodD });
   buildInteractiveDoor(ctx, {
     id: 'eastSide',
     label: '东厢深巷侧门',
@@ -764,10 +776,10 @@ export function buildEastTeaShop(ctx) {
     center: [x1, fl, eastSideCz],
     approachOut: [x1 + 1.15, 0, eastSideCz],
     approachIn: [x1 - .86, .34, eastSideCz],
-    blockBox: [x1 - .24, x1 + .24, z0 + .65, z0 + 1.75],
+    blockBox: [x1 - .32, x1 + .32, z0 + .60, z0 + 1.80],
     leaves: [{
-      x: x1 + .06, y: fl, z: z0 + .72, leafW: .98, leafH: 2.08,
-      openRy: Math.PI / 2 - .12, closedRy: -Math.PI / 2,
+      x: x1 + .18, y: fl, z: z0 + .72, leafW: .98, leafH: 2.08,
+      openRy: .24, closedRy: -Math.PI / 2,
       doorOpt: { color: 7028524, panel: 1, cols: 2, rows: 3, paper: true, stud: false }
     }]
   });
@@ -972,7 +984,9 @@ export function buildWestTeaKitchen(ctx) {
   B.cyl('wood', .035, .035, 2.44, x1 + .07, 2.86, -.6, { rx: Math.PI / 2, seg: 10, color: PALETTE.woodD });
   addDoubleSign(ctx, tex('norenTex', '茗'), null, .68, .66, x1 + .07, 2.50, -1.24, Math.PI / 2, { lit: true, emissive: .28 });
   addDoubleSign(ctx, tex('norenTex', '研'), null, .68, .66, x1 + .07, 2.50, .04, Math.PI / 2, { lit: true, emissive: .28 });
-  sign(tex('plaqueTex', '暖炉茗斋'), 1.28, .44, x1 + .17, 3.04, -.6, { ry: Math.PI / 2, lit: true, emissive: .45, side: THREE.FrontSide });
+  // Carved rosewood backing board for '暖炉茗斋' plaque (eliminates Z-fighting against lintel beam at x1 + 0.17!)
+  B.box('wood', .045, .48, 1.34, x1 + .192, 2.80, -.6, { color: PALETTE.woodD });
+  sign(tex('plaqueTex', '暖炉茗斋'), 1.28, .44, x1 + .226, 3.04, -.6, { ry: Math.PI / 2, lit: true, emissive: .48, side: THREE.FrontSide });
   buildInteractiveDoor(ctx, {
     id: 'west',
     label: '西厢雕花木门',
@@ -981,7 +995,7 @@ export function buildWestTeaKitchen(ctx) {
     center: [x1 - .12, fl, -.60],
     approachOut: [x1 + .78, .12, -.60],
     approachIn: [x1 - .92, .34, -.60],
-    blockBox: [x1 - .35, x1 + .05, -1.78, .58],
+    blockBox: [x1 - .42, x1 + .16, -1.84, .64],
     leaves: [
       { x: x1 - .12, y: fl, z: -1.76, leafW: 1.15, leafH: 2.54, openRy: -Math.PI + .05, closedRy: -Math.PI / 2, doorOpt: { color: 7025445, panel: .85, cols: 3, rows: 4, paper: true, stud: false } },
       { x: x1 - .12, y: fl, z: .56, leafW: 1.15, leafH: 2.54, openRy: Math.PI - .05, closedRy: Math.PI / 2, doorOpt: { color: 7025445, panel: .85, cols: 3, rows: 4, paper: true, stud: false } }
@@ -1001,6 +1015,10 @@ export function buildWestTeaKitchen(ctx) {
   }
   neon('neonC', [x0 - .94, .115, westSideCz - .58], [x0 - .94, .115, westSideCz + .58], 'cyan', .024);
   neon('neonC', [x0 - .60, .225, westSideCz - .58], [x0 - .60, .225, westSideCz + .58], 'cyan', .024);
+  // Carved timber doorway jambs & lintel + outward-swinging West Bamboo Side Door (zero wall clipping!)
+  B.box('wood', .54, 2.14, .09, x0, fl, z0 + 3.89, { color: PALETTE.woodD });
+  B.box('wood', .54, 2.14, .09, x0, fl, z0 + 5.01, { color: PALETTE.woodD });
+  B.box('wood', .56, .11, 1.22, x0, fl + 2.09, westSideCz, { color: PALETTE.woodD });
   buildInteractiveDoor(ctx, {
     id: 'westSide',
     label: '西厢竹径侧门',
@@ -1009,10 +1027,10 @@ export function buildWestTeaKitchen(ctx) {
     center: [x0, fl, westSideCz],
     approachOut: [x0 - 1.22, 0, westSideCz],
     approachIn: [x0 + .90, .34, westSideCz],
-    blockBox: [x0 - .26, x0 + .26, z0 + 3.85, z0 + 5.05],
+    blockBox: [x0 - .34, x0 + .34, z0 + 3.80, z0 + 5.10],
     leaves: [{
-      x: x0 - .06, y: fl, z: z0 + 3.92, leafW: 1.08, leafH: 2.08,
-      openRy: -Math.PI * 1.44, closedRy: -Math.PI / 2,
+      x: x0 - .22, y: fl, z: z0 + 3.92, leafW: 1.08, leafH: 2.08,
+      openRy: -Math.PI - .20, closedRy: -Math.PI / 2,
       doorOpt: { color: 7028524, panel: 1, cols: 2, rows: 3, paper: true, stud: false }
     }]
   });
@@ -1046,9 +1064,9 @@ export function buildWestTeaKitchen(ctx) {
   ctx.steam.push([cx + .75, inY + 1.4, z0 + .8, 1.3]);
   // Hanging carved blog plaques above the brick hearth
   B.box('wood', 1.02, .32, .04, cx - .55, inY + 2.02, z0 + .26, { color: PALETTE.woodD });
-  sign(tex('blogPlaqueTex', 'MCP进阶', 'AI', '#ffd07a'), .96, .28, cx - .55, inY + 2.18, z0 + .286, { lit: true, emissive: .55, side: THREE.FrontSide });
+  sign(tex('blogPlaqueTex', 'MCP进阶', 'AI', '#ffd07a'), .96, .28, cx - .55, inY + 2.18, z0 + .294, { lit: true, emissive: .55, side: THREE.FrontSide });
   B.box('wood', 1.02, .32, .04, cx + .72, inY + 2.02, z0 + .26, { color: PALETTE.woodD });
-  sign(tex('blogPlaqueTex', 'SpringBoot原理', 'WEB', '#6be8ff'), .96, .28, cx + .72, inY + 2.18, z0 + .286, { lit: true, emissive: .55, side: THREE.FrontSide });
+  sign(tex('blogPlaqueTex', 'SpringBoot原理', 'WEB', '#6be8ff'), .96, .28, cx + .72, inY + 2.18, z0 + .294, { lit: true, emissive: .55, side: THREE.FrontSide });
 
   // Illuminated West Study Blog Notes Board mounted cleanly on south interior wall + fine 2-tier rosewood bookshelf directly beneath!
   B.box('wood', 2.26, 1.62, .07, -10.52, inY + 1.05, z1 - .265, { color: 3678498 });

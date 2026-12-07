@@ -1037,49 +1037,66 @@ export function posterTex(kind = 0) {
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#f3d488';
       ctx.lineWidth = 5;
-      ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.strokeRect(12, 12, w - 24, h - 24);
+      ctx.strokeStyle = 'rgba(243,212,136,0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
       ctx.fillStyle = '#f3d488';
-      ctx.font = `bold 104px ${FONT_KAI}`;
-      ctx.fillText('夜市', w / 2, 110);
+      ctx.font = `bold 88px ${FONT_KAI}`;
+      ctx.fillText('夜市', w / 2, 102, w - 48);
       ctx.fillStyle = '#ffe9b0';
-      ctx.font = `bold 30px ${FONT_HEI}`;
-      ctx.fillText('18:00 - 02:00', w / 2, 200);
-      ctx.font = `bold 34px ${FONT_KAI}`;
-      ctx.fillText('巷内 · 茶 · 伞 · 灯', w / 2, 260);
+      ctx.font = `bold 24px ${FONT_HEI}`;
+      ctx.fillText('18:00 - 02:00', w / 2, 186, w - 48);
+      ctx.font = `bold 23px ${FONT_KAI}`;
+      ctx.fillText('巷内 · 茶 · 伞 · 灯', w / 2, 236, w - 48);
+      // Decorative golden lantern emblem with tassel
+      ctx.strokeStyle = '#f3d488';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 266);
+      ctx.lineTo(w / 2, 280);
+      ctx.stroke();
       ctx.fillStyle = '#ffb347';
       ctx.beginPath();
-      ctx.ellipse(w / 2, 318, 22, 18, 0, 0, TAU);
+      ctx.ellipse(w / 2, 298, 20, 15, 0, 0, TAU);
       ctx.fill();
+      ctx.fillStyle = '#f3d488';
+      ctx.fillRect(w / 2 - 9, 281, 18, 4);
+      ctx.fillRect(w / 2 - 9, 312, 18, 4);
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 316);
+      ctx.lineTo(w / 2, 330);
+      ctx.stroke();
     } else if (kind === 1) {
       ctx.fillStyle = '#e9e2cf';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#1c1c22';
-      ctx.font = `bold 120px ${FONT_KAI}`;
-      ctx.fillText('修伞', w / 2, 110);
+      ctx.font = `bold 104px ${FONT_KAI}`;
+      ctx.fillText('修伞', w / 2, 108, w - 36);
       ctx.strokeStyle = '#1c1c22';
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(w / 2, 250, 56, Math.PI, 0);
+      ctx.arc(w / 2, 248, 54, Math.PI, 0);
       ctx.closePath();
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(w / 2, 250);
-      ctx.lineTo(w / 2, 312);
+      ctx.moveTo(w / 2, 248);
+      ctx.lineTo(w / 2, 308);
       ctx.stroke();
-      ctx.font = `bold 28px ${FONT_KAI}`;
-      ctx.fillText('巷内第三家', w / 2, 334);
+      ctx.font = `bold 25px ${FONT_KAI}`;
+      ctx.fillText('巷内第三家', w / 2, 334, w - 36);
     } else if (kind === 2) {
       ctx.fillStyle = '#f4f1ea';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#e8913a';
       ctx.beginPath();
-      ctx.arc(w / 2, 120, 56, 0, TAU);
+      ctx.arc(w / 2, 120, 54, 0, TAU);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(w / 2 - 50, 92); ctx.lineTo(w / 2 - 40, 40); ctx.lineTo(w / 2 - 12, 76);
+      ctx.moveTo(w / 2 - 48, 92); ctx.lineTo(w / 2 - 38, 42); ctx.lineTo(w / 2 - 12, 76);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(w / 2 + 50, 92); ctx.lineTo(w / 2 + 40, 40); ctx.lineTo(w / 2 + 12, 76);
+      ctx.moveTo(w / 2 + 48, 92); ctx.lineTo(w / 2 + 38, 42); ctx.lineTo(w / 2 + 12, 76);
       ctx.fill();
       ctx.fillStyle = '#222';
       ctx.beginPath();
@@ -1087,11 +1104,11 @@ export function posterTex(kind = 0) {
       ctx.arc(w / 2 + 20, 116, 6, 0, TAU);
       ctx.fill();
       ctx.fillStyle = '#c2281f';
-      ctx.font = `bold 84px ${FONT_KAI}`;
-      ctx.fillText('寻猫', w / 2, 232);
+      ctx.font = `bold 78px ${FONT_KAI}`;
+      ctx.fillText('寻猫', w / 2, 232, w - 36);
       ctx.fillStyle = '#222';
-      ctx.font = `bold 26px ${FONT_KAI}`;
-      ctx.fillText('橘色 · 胖 · 爱喝茶', w / 2, 304);
+      ctx.font = `bold 22px ${FONT_KAI}`;
+      ctx.fillText('橘色 · 胖 · 爱喝茶', w / 2, 302, w - 36);
     } else if (kind === 3) {
       const g = ctx.createLinearGradient(0, 0, w, h);
       g.addColorStop(0, '#16c8ff');
@@ -1101,22 +1118,22 @@ export function posterTex(kind = 0) {
       ctx.fillStyle = 'rgba(4,10,30,0.75)';
       ctx.fillRect(14, 14, w - 28, h - 28);
       ctx.fillStyle = '#7ff0ff';
-      ctx.font = `bold 30px ${FONT_HEI}`;
-      ctx.fillText('CYBER TEA', w / 2, 60);
+      ctx.font = `bold 26px ${FONT_HEI}`;
+      ctx.fillText('CYBER TEA', w / 2, 58, w - 44);
       ctx.fillStyle = '#fff';
-      ctx.font = `bold 86px ${FONT_KAI}`;
-      ctx.fillText('赛博', w / 2, 140);
-      ctx.fillText('茶饮', w / 2, 232);
+      ctx.font = `bold 76px ${FONT_KAI}`;
+      ctx.fillText('赛博', w / 2, 138, w - 44);
+      ctx.fillText('茶饮', w / 2, 224, w - 44);
       ctx.strokeStyle = '#ff9be0';
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(96, 286); ctx.lineTo(108, 332);
-      ctx.lineTo(148, 332); ctx.lineTo(160, 286);
+      ctx.moveTo(96, 276); ctx.lineTo(108, 318);
+      ctx.lineTo(148, 318); ctx.lineTo(160, 276);
       ctx.closePath();
       ctx.stroke();
       ctx.fillStyle = '#ff9be0';
-      ctx.font = `bold 24px ${FONT_HEI}`;
-      ctx.fillText('NEW · 新品', w / 2, 342);
+      ctx.font = `bold 22px ${FONT_HEI}`;
+      ctx.fillText('NEW · 新品', w / 2, 338, w - 44);
     } else {
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = '#ffd84a';
@@ -1522,7 +1539,7 @@ export function blogWallTex(variant = 0) {
         kicker: 'AI AGENT // 智能体开发日志',
         title: 'LangChain · PentAGI 实战',
         tags: ['Agent 工具编排', 'MCP 协议进阶', '供应链安全审计', 'Vibe Coding'],
-        footer: '听雨轩 · 赛博茶庭节点'
+        footer: '听雨轩 · 烟雨古巷节点'
       },
       {
         accent: '#ffd480',
@@ -1596,6 +1613,182 @@ export function blogWallTex(variant = 0) {
   }, { hiRes: true });
 }
 
+export function secretMandalaTex() {
+  const [c, ctx] = makeCanvas(1024, 1024);
+  const cx = 512, cy = 512;
+  const g = ctx.createRadialGradient(cx, cy, 40, cx, cy, 512);
+  g.addColorStop(0, '#11224a');
+  g.addColorStop(.55, '#0b1530');
+  g.addColorStop(1, '#060b1c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 1024);
+  for (const [r, col, lw] of [[470, '#35e8ff', 4], [430, '#f3d488', 2.5], [340, '#8a5cff', 3], [220, '#35e8ff', 2.5], [120, '#ffcf70', 3]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU;
+    ctx.strokeStyle = i % 2 ? 'rgba(53,232,255,0.45)' : 'rgba(243,212,136,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 120, cy + Math.sin(a) * 120);
+    ctx.lineTo(cx + Math.cos(a) * 470, cy + Math.sin(a) * 470);
+    ctx.stroke();
+  }
+  const tex = toTexture(c, { clamp: true });
+  return upgradeWithImage(tex, c, ctx, '/img/pet-courtyard/courtyard-secret-mandala.webp');
+}
+
+export function secretMuralTex() {
+  const [c, ctx] = makeCanvas(1024, 682);
+  const g = ctx.createLinearGradient(0, 0, 1024, 682);
+  g.addColorStop(0, '#091532');
+  g.addColorStop(.5, '#13244b');
+  g.addColorStop(1, '#1a1638');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 682);
+  ctx.strokeStyle = '#ffcf70';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(18, 18, 988, 646);
+  const tex = toTexture(c, { clamp: true });
+  return upgradeWithImage(tex, c, ctx, '/img/pet-courtyard/courtyard-secret-mural.webp');
+}
+
+export function friendAvatarTex(key, name, accent = '#35e8ff') {
+  const [c, ctx] = makeCanvas(512, 512);
+  const drawFrame = img => {
+    ctx.clearRect(0, 0, 512, 512);
+    const cx = 256, cy = 256, r = 216;
+    // Soft luminous outer aura
+    const aura = ctx.createRadialGradient(cx, cy, r - 8, cx, cy, 254);
+    aura.addColorStop(0, accent);
+    aura.addColorStop(.55, 'rgba(53,232,255,0.28)');
+    aura.addColorStop(1, 'rgba(53,232,255,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 254, 0, TAU);
+    ctx.fill();
+
+    // Circular clipped avatar portrait
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.clip();
+    if (img) {
+      ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, 512, 512);
+      bg.addColorStop(0, '#102246');
+      bg.addColorStop(1, '#1f1640');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = '#fff4df';
+      ctx.font = `bold 132px ${FONT_KAI}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((name || '?').slice(0, 2), cx, cy + 8);
+    }
+    // Subtle inner rim vignette for crisp polish
+    const vig = ctx.createRadialGradient(cx, cy, r * .72, cx, cy, r);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(6,12,28,0.42)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+
+    // Double cyber-gold ornate circular bezel
+    ctx.strokeStyle = '#ffcf70';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 4, 0, TAU);
+    ctx.stroke();
+
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 5;
+    ctx.setLineDash([28, 12]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 18, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4 cardinal jewel dots
+    ctx.fillStyle = '#fff4df';
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * (r + 18), cy + Math.sin(a) * (r + 18), 6, 0, TAU);
+      ctx.fill();
+    }
+  };
+
+  drawFrame(null);
+  const tex = toTexture(c, { clamp: true });
+  if (typeof Image !== 'undefined' && key) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (!createdTextures.has(tex)) return;
+      drawFrame(img);
+      tex.needsUpdate = true;
+    };
+    img.src = `/img/pet-courtyard/friends/${key}.webp`;
+  }
+  return tex;
+}
+
+export function friendNameplateTex(name, desc, accent = '#35e8ff') {
+  return paintTex(512, 160, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(8, 15, 34, 0.84)';
+    roundRectPath(ctx, 10, 10, w - 20, h - 20, 20);
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,207,112,0.55)';
+    ctx.lineWidth = 2;
+    roundRectPath(ctx, 18, 18, w - 36, h - 36, 14);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff5e0';
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 10;
+    ctx.font = `bold 44px ${FONT_KAI}`;
+    ctx.fillText(name, w / 2, 62, w - 64);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#a8d8f0';
+    ctx.font = `bold 24px ${FONT_HEI}`;
+    ctx.fillText(desc || '点击前往友链 ↗', w / 2, 114, w - 64);
+  }, { hiRes: true });
+}
+
+export function gachaponTex() {
+  return paintTex(320, 140, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#122048');
+    g.addColorStop(1, '#261442');
+    ctx.fillStyle = g;
+    roundRectPath(ctx, 4, 4, w - 8, h - 8, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#ffcf70';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#7ff0ff';
+    ctx.font = `bold 24px ${FONT_HEI}`;
+    ctx.fillText('CYBER GACHAPON', w / 2, 38, w - 30);
+    ctx.fillStyle = '#ffdf88';
+    ctx.font = `bold 44px ${FONT_KAI}`;
+    ctx.fillText('听雨祈运机', w / 2, 92, w - 30);
+  }, { hiRes: true });
+}
+
 export const TEXTURES = {
   FONT_HEI, FONT_KAI,
   brickTex, stoneTex, woodTex, tileTex, plankTex, matTex, glowTex, puddleTex,
@@ -1603,6 +1796,7 @@ export const TEXTURES = {
   holoSignTex, holoScreenTex, holoMenuTex, teaPlaqueTex, lightboxTex,
   blogBoardTex, blogPlaqueTex, blogHoloTex, blogWallTex, norenTex, roomArtTex,
   screenPanelTex, alleyKioskTex,
+  secretMandalaTex, secretMuralTex, friendAvatarTex, friendNameplateTex, gachaponTex,
   coupletTex, fuTex, bannerTex, vendingTex, posterTex, runeTex,
   scrollTex, cushionTex
 };

@@ -206,12 +206,7 @@ export function buildCourtyardActivities(ctx) {
       energy: 15,
       indoor: 'hall',
       target: new THREE.Vector3(-1.75, hallY + .52, -9.3),
-      preferred: new THREE.Vector3(-1.75, .468, -7.66),
-      perch: {
-        landing: new THREE.Vector3(-1.75, .615, -8.42),
-        face: new THREE.Vector3(-1.75, .78, -9.3),
-        toast: '小狗轻盈跃上绣花蒲团，端坐品茗听雨'
-      },
+      preferred: new THREE.Vector3(-1.75, .613, -8.42),
       cameraOffset: new THREE.Vector3(1.85, 1.25, 2.55),
       proxy: [-1.75, hallY, -9.3, 1.65, .58, .95]
     },
@@ -406,10 +401,22 @@ export function buildCourtyardActivities(ctx) {
       preferred: new THREE.Vector3(12.25, 0, -2.2),
       cameraOffset: new THREE.Vector3(-2.2, 1.6, 2.8),
       proxy: [13.45, 0, -2.2, .65, 2.25, 1.28]
+    },
+    {
+      id: 'sanctuary',
+      title: '友链星渊',
+      zone: '虫洞秘境内',
+      action: 'admire',
+      duration: 5.2,
+      target: new THREE.Vector3(7.0, 1.38, -9.1),
+      preferred: new THREE.Vector3(7.0, 0, -10.85),
+      cameraOffset: new THREE.Vector3(2.2, 2.1, -3.4),
+      proxy: [7.0, 0, -10.85, .2, .2, .2]
     }
   ];
 
   for (const item of items) {
+    if (item.id === 'sanctuary') continue; // Secret Sanctuary has bespoke proxies on armillary/friends/tree/gachapon!
     const [px, py, pz, rx, ry, rz] = item.proxy;
     item.mesh = addHitProxy(px, py, pz, rx, ry, rz, {
       activityId: item.id,
@@ -417,6 +424,7 @@ export function buildCourtyardActivities(ctx) {
     });
   }
   if (ctx.doorHitMeshes?.length) hitProxies.push(...ctx.doorHitMeshes);
+  if (ctx.secret?.hitProxies?.length) hitProxies.push(...ctx.secret.hitProxies);
 
   let activeId = null;
   let orbsUntil = 0;

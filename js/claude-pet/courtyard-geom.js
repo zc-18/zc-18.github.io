@@ -1081,147 +1081,288 @@ export function buildWaterVat(B, F, x, y, z, s = 1, color = 4863272) {
 }
 
 export function buildStoneLion(B, F, x, y, z, s = 1, pawSide = 1) {
-  // Sculpted Chinese Guardian Stone Lion (须弥座石狮) with carved Sumeru pedestal, curly mane, collar bell, & brocade ball / cub!
-  const st = 10463915;
-  const stL = 11713726;
-  const stD = 7502975;
-  const stAccent = 8884630;
-  const eyeCol = 1580322;
+  // Museum-grade Carved Chinese Imperial Guardian Stone Lion (须弥座戏球/护幼石狮)
+  const st = 10463915;       // Warm weathered granite mid-tone
+  const stL = 12107724;      // Highlight silver-limestone
+  const stD = 7108220;       // Recessed shadow granite
+  const stAccent = 9147800;  // Carved relief stone
+  const stMoss = 6518366;    // Subtle aged mossy patina near base
+  const eyeCol = 1185820;    // Deep obsidian pupil
+  const fangCol = 15132390;  // Pale quartz fang/pearl
 
-  // 1. Multi-tiered Carved Sumeru Pedestal (须弥座, total height 0.56*s)
-  F.box(B, 'stone', .84 * s, .10 * s, 1.04 * s, x, y, z, { color: 8686995, uv: 2 });
-  F.box(B, 'stone', .76 * s, .06 * s, .96 * s, x, y + .10 * s, z, { color: 9805730, uv: 2 });
-  F.box(B, 'stone', .64 * s, .24 * s, .84 * s, x, y + .16 * s, z, { color: 9147546, uv: 2 });
-  // Carved recessed relief panels & corner pilasters on pedestal waist
+  // 1. Ornate Multi-Tiered Sumeru Pedestal (精致须弥座: 仰莲/束腰如意纹/覆莲/雕花披巾, total height 0.60*s)
+  // Ground footing plinth with weathered chamfer
+  F.box(B, 'stone', .92 * s, .08 * s, 1.12 * s, x, y, z, { color: stMoss, uv: 2 });
+  F.box(B, 'stone', .86 * s, .06 * s, 1.06 * s, x, y + .08 * s, z, { color: 8686995, uv: 2 });
+  // Lower upturned lotus molding (仰莲) — sculpted petal beads ringing all 4 edges
+  F.box(B, 'stone', .78 * s, .06 * s, .98 * s, x, y + .14 * s, z, { color: 9805730, uv: 2 });
+  for (let i = -3; i <= 3; i++) {
+    for (const sz of [-1, 1]) {
+      F.sph(B, 'paint', .042 * s, x + i * .105 * s, y + .168 * s, z + sz * .485 * s, {
+        s: [1.1, .68, .65], color: stL, seg: 8, rings: 5
+      });
+    }
+  }
+  for (let i = -4; i <= 4; i++) {
+    for (const sx of [-1, 1]) {
+      F.sph(B, 'paint', .042 * s, x + sx * .385 * s, y + .168 * s, z + i * .105 * s, {
+        s: [.65, .68, 1.1], color: stL, seg: 8, rings: 5
+      });
+    }
+  }
+  // Recessed waist (束腰) with corner carved pilasters & ruyi relief medallions
+  F.box(B, 'stone', .66 * s, .24 * s, .86 * s, x, y + .20 * s, z, { color: 8818832, uv: 2 });
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      F.box(B, 'stone', .08 * s, .24 * s, .08 * s, x + sx * .30 * s, y + .16 * s, z + sz * .40 * s, { color: 10529452, uv: 2 });
+      F.box(B, 'stone', .09 * s, .25 * s, .09 * s, x + sx * .31 * s, y + .195 * s, z + sz * .41 * s, { color: 10990512, uv: 2 });
+      F.sph(B, 'paint', .032 * s, x + sx * .335 * s, y + .32 * s, z + sz * .435 * s, { color: stL, seg: 8, rings: 5 });
     }
-    F.box(B, 'stone', .03 * s, .14 * s, .46 * s, x + sx * .325 * s, y + .21 * s, z, { color: 7898245, uv: 2 });
+    // Side carved sunk panel + ruyi medallion
+    F.box(B, 'stone', .03 * s, .16 * s, .52 * s, x + sx * .332 * s, y + .24 * s, z, { color: stD, uv: 2 });
+    F.torus(B, 'paint', .065 * s, .014 * s, x + sx * .35 * s, y + .32 * s, z, { ry: Math.PI / 2, seg: 14, rseg: 5, color: stL });
+    F.sph(B, 'paint', .038 * s, x + sx * .35 * s, y + .32 * s, z, { s: [.45, 1, 1.3], color: stAccent, seg: 8, rings: 6 });
   }
-  F.box(B, 'stone', .40 * s, .14 * s, .03 * s, x, y + .21 * s, z + .425 * s, { color: 7898245, uv: 2 });
-  F.box(B, 'stone', .76 * s, .06 * s, .96 * s, x, y + .40 * s, z, { color: 9805730, uv: 2 });
-  F.box(B, 'stone', .82 * s, .10 * s, 1.02 * s, x, y + .46 * s, z, { color: 10727090, uv: 2 });
-
-  const cy = y + .56 * s;
-
-  // 2. Seated Muscular Body, Haunches & Tucked Hind Legs
-  // Croup / seated pelvis
-  F.sph(B, 'paint', .25 * s, x, cy + .22 * s, z - .16 * s, { s: [1.06, .92, 1.14], color: st, seg: 16, rings: 12 });
-  // Sculpted folded hind thighs & tucked rear paws resting on pedestal
+  // Front & back carved sunk panels + cloud-scroll medallions
+  for (const sz of [-1, 1]) {
+    F.box(B, 'stone', .44 * s, .16 * s, .03 * s, x, y + .24 * s, z + sz * .432 * s, { color: stD, uv: 2 });
+    F.torus(B, 'paint', .062 * s, .014 * s, x, y + .32 * s, z + sz * .45 * s, { seg: 14, rseg: 5, color: stL });
+    F.sph(B, 'paint', .035 * s, x, y + .32 * s, z + sz * .45 * s, { s: [1.3, 1, .45], color: stAccent, seg: 8, rings: 6 });
+  }
+  // Upper downturned lotus lip (覆莲) & top plinth slab
+  F.box(B, 'stone', .78 * s, .06 * s, .98 * s, x, y + .44 * s, z, { color: 9805730, uv: 2 });
+  F.box(B, 'stone', .86 * s, .10 * s, 1.06 * s, x, y + .50 * s, z, { color: 10990514, uv: 2 });
+  // Carved pleated brocade pedestal drape (雕花披巾) hanging gracefully over the front lip with corner tassels!
+  F.box(B, 'paint', .54 * s, .13 * s, .032 * s, x, y + .42 * s, z + .535 * s, { color: stL });
+  for (let i = -2; i <= 2; i++) {
+    F.cyl(B, 'paint', .022 * s, .026 * s, .13 * s, x + i * .105 * s, y + .415 * s, z + .545 * s, { seg: 8, color: i % 2 ? stAccent : stL });
+  }
   for (const sx of [-1, 1]) {
-    F.sph(B, 'paint', .165 * s, x + sx * .175 * s, cy + .175 * s, z - .14 * s, { s: [.76, .96, 1.28], ry: sx * .18, color: st, seg: 14, rings: 10 });
-    F.sph(B, 'paint', .085 * s, x + sx * .19 * s, cy + .055 * s, z + .02 * s, { s: [1.0, .62, 1.38], color: stL, seg: 12, rings: 8 });
+    F.cyl(B, 'paint', .020 * s, .032 * s, .11 * s, x + sx * .28 * s, y + .35 * s, z + .54 * s, { seg: 8, color: stD });
+    F.sph(B, 'paint', .026 * s, x + sx * .28 * s, y + .47 * s, z + .54 * s, { color: stL, seg: 8, rings: 6 });
   }
-  // Arched spine & proud muscular chest
+
+  const cy = y + .60 * s;
+
+  // 2. Anatomically Sculpted Muscular Seated Body, Haunches, Spine Ridge & Tucked Hind Legs
+  // Powerful seated pelvis & croup
+  F.sph(B, 'paint', .255 * s, x, cy + .23 * s, z - .18 * s, { s: [1.08, .92, 1.18], color: st, seg: 18, rings: 14 });
+  // Tucked narrow waist tapering gracefully into broad muscular ribcage
   F.taper(B, 'paint', [
-    [x, cy + .22 * s, z - .16 * s],
-    [x, cy + .34 * s, z - .02 * s],
-    [x, cy + .46 * s, z + .09 * s]
-  ], t => lerpVal(.225 * s, .235 * s, t), { color: st, radial: 14 });
-  F.sph(B, 'paint', .235 * s, x, cy + .44 * s, z + .11 * s, { s: [1.04, 1.08, .96], color: stL, seg: 16, rings: 12 });
+    [x, cy + .21 * s, z - .19 * s],
+    [x, cy + .31 * s, z - .07 * s],
+    [x, cy + .43 * s, z + .06 * s],
+    [x, cy + .54 * s, z + .12 * s]
+  ], t => lerpVal(.22 * s, .245 * s, Math.sin(t * Math.PI * .72) * .7 + t * .3), { color: st, radial: 16 });
+  // Broad sculpted chest / sternum & pectoral musculature
+  F.sph(B, 'paint', .242 * s, x, cy + .46 * s, z + .115 * s, { s: [1.08, 1.10, .98], color: stL, seg: 18, rings: 14 });
+  for (const sx of [-1, 1]) {
+    F.sph(B, 'paint', .128 * s, x + sx * .105 * s, cy + .445 * s, z + .215 * s, { s: [.95, 1.08, .85], color: stL, seg: 14, rings: 10 });
+  }
+  // Carved dorsal spinal crest (脊骨节) running down the back
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    F.sph(B, 'paint', (.042 - t * .006) * s, x, cy + lerpVal(.50, .24, t) * s, z + lerpVal(-.04, -.34, t) * s, {
+      s: [.75, 1.15, 1.1], color: stAccent, seg: 8, rings: 6
+    });
+  }
+  // Sculpted folded hind thighs, muscular haunches, hocks & 4-toed rear paws gripping the plinth
+  for (const sx of [-1, 1]) {
+    // Upper haunch
+    F.sph(B, 'paint', .18 * s, x + sx * .185 * s, cy + .20 * s, z - .14 * s, { s: [.76, 1.02, 1.32], ry: sx * .22, color: st, seg: 16, rings: 12 });
+    // Sculpted thigh curl tuft
+    F.sph(B, 'paint', .055 * s, x + sx * .255 * s, cy + .18 * s, z - .16 * s, { s: [.55, 1.05, 1.35], color: stAccent, seg: 10, rings: 7 });
+    // Lower hind leg & ankle
+    F.taper(B, 'paint', [
+      [x + sx * .19 * s, cy + .17 * s, z - .26 * s],
+      [x + sx * .20 * s, cy + .09 * s, z - .15 * s],
+      [x + sx * .205 * s, cy + .05 * s, z + .01 * s]
+    ], t => lerpVal(.082 * s, .060 * s, t), { color: st, radial: 10 });
+    // Rear paw with articulated toes
+    F.sph(B, 'paint', .082 * s, x + sx * .205 * s, cy + .048 * s, z + .035 * s, { s: [1.05, .60, 1.36], color: stL, seg: 12, rings: 8 });
+    for (const ti of [-1.2, -.4, .4, 1.2]) {
+      F.sph(B, 'paint', .024 * s, x + (sx * .205 + ti * .030) * s, cy + .028 * s, z + .118 * s, { s: [.85, .75, 1.3], color: stL, seg: 8, rings: 5 });
+    }
+  }
 
-  // Ornate stone collar + hanging central bell (项圈铃铛)
-  F.torus(B, 'paint', .215 * s, .028 * s, x, cy + .555 * s, z + .12 * s, { rx: Math.PI / 2 + .36, seg: 20, rseg: 8, color: stD });
-  F.sph(B, 'paint', .055 * s, x, cy + .465 * s, z + .32 * s, { color: stAccent, seg: 12, rings: 8 });
-  F.torus(B, 'paint', .052 * s, .010 * s, x, cy + .465 * s, z + .32 * s, { rx: Math.PI / 2, seg: 12, rseg: 5, color: stD });
+  // Ornate braided collar, relief studs, draped shoulder ribbons & hanging central temple bell (项圈铃铛)
+  F.torus(B, 'paint', .225 * s, .030 * s, x, cy + .575 * s, z + .12 * s, { rx: Math.PI / 2 + .38, seg: 24, rseg: 10, color: stD });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU;
+    F.sph(B, 'paint', .020 * s, x + Math.sin(a) * .225 * s, cy + .575 * s - Math.cos(a) * .085 * s, z + .12 * s + Math.cos(a) * .21 * s, {
+      color: stL, seg: 7, rings: 5
+    });
+  }
+  // Central engraved bell + clapper + twin silk-tassel streamers
+  F.sph(B, 'paint', .066 * s, x, cy + .465 * s, z + .338 * s, { color: stL, seg: 14, rings: 10 });
+  F.torus(B, 'paint', .064 * s, .012 * s, x, cy + .465 * s, z + .338 * s, { rx: Math.PI / 2, seg: 14, rseg: 6, color: stD });
+  F.box(B, 'paint', .055 * s, .014 * s, .03 * s, x, cy + .430 * s, z + .388 * s, { color: eyeCol });
+  for (const sx of [-1, 1]) {
+    F.taper(B, 'paint', [
+      [x + sx * .04 * s, cy + .47 * s, z + .33 * s],
+      [x + sx * .09 * s, cy + .40 * s, z + .345 * s],
+      [x + sx * .11 * s, cy + .33 * s, z + .34 * s]
+    ], t => lerpVal(.018 * s, .030 * s, t), { color: stAccent, radial: 8 });
+  }
 
-  // 3. Sculpted Forelegs, Paws & Brocade Ball (male) / Playful Cub (female)
+  // 3. Sculpted Muscular Forelegs, Elbow Tufts, Articulated 4-Claw Paws & Brocade Sphere / Playful Cub
   for (const sx of [-1, 1]) {
     const isRaised = sx === pawSide;
-    // Broad shoulder cap
-    F.sph(B, 'paint', .115 * s, x + sx * .185 * s, cy + .44 * s, z + .16 * s, { s: [.92, 1.15, 1.05], color: st, seg: 12, rings: 9 });
+    // Broad sculpted shoulder blade & deltoid
+    F.sph(B, 'paint', .128 * s, x + sx * .192 * s, cy + .47 * s, z + .165 * s, { s: [.95, 1.18, 1.08], color: st, seg: 14, rings: 10 });
+    // Sculpted flame-curl elbow tuft (肘毛)
+    F.sph(B, 'paint', .052 * s, x + sx * .235 * s, cy + .34 * s, z + .135 * s, { s: [.65, 1.25, 1.1], rx: -.4, color: stAccent, seg: 10, rings: 7 });
     if (isRaised) {
-      // Foreleg arched forward resting paw atop brocade ball or cub
       F.taper(B, 'paint', [
-        [x + sx * .185 * s, cy + .43 * s, z + .17 * s],
-        [x + sx * .175 * s, cy + .30 * s, z + .27 * s],
-        [x + sx * .155 * s, cy + .21 * s, z + .34 * s]
-      ], t => lerpVal(.082 * s, .062 * s, t), { color: st, radial: 12 });
-      F.sph(B, 'paint', .078 * s, x + sx * .15 * s, cy + .195 * s, z + .365 * s, { s: [1.05, .62, 1.25], color: stL, seg: 12, rings: 8 });
+        [x + sx * .19 * s, cy + .45 * s, z + .175 * s],
+        [x + sx * .18 * s, cy + .32 * s, z + .275 * s],
+        [x + sx * .155 * s, cy + .22 * s, z + .365 * s]
+      ], t => lerpVal(.088 * s, .064 * s, t), { color: st, radial: 14 });
+      // Raised arched paw with 4 carved claws gripping sphere / cub
+      F.sph(B, 'paint', .082 * s, x + sx * .152 * s, cy + .208 * s, z + .388 * s, { s: [1.08, .58, 1.25], color: stL, seg: 12, rings: 8 });
+      for (const ti of [-1.2, -.4, .4, 1.2]) {
+        F.sph(B, 'paint', .024 * s, x + (sx * .152 + ti * .030) * s, cy + .188 * s, z + .458 * s, { s: [.82, .85, 1.28], color: stL, seg: 8, rings: 5 });
+      }
     } else {
-      // Grounded sturdy pillar foreleg with sculpted 3-toe lion paw
       F.taper(B, 'paint', [
-        [x + sx * .185 * s, cy + .43 * s, z + .16 * s],
-        [x + sx * .17 * s, cy + .24 * s, z + .21 * s],
-        [x + sx * .165 * s, cy + .06 * s, z + .25 * s]
-      ], t => lerpVal(.086 * s, .068 * s, t), { color: st, radial: 12 });
-      F.sph(B, 'paint', .082 * s, x + sx * .165 * s, cy + .05 * s, z + .29 * s, { s: [1.08, .62, 1.32], color: stL, seg: 12, rings: 8 });
-      for (const ti of [-1, 0, 1]) {
-        F.sph(B, 'paint', .028 * s, x + (sx * .165 + ti * .042) * s, cy + .035 * s, z + .375 * s, { color: stL, seg: 8, rings: 6 });
+        [x + sx * .19 * s, cy + .45 * s, z + .165 * s],
+        [x + sx * .175 * s, cy + .25 * s, z + .215 * s],
+        [x + sx * .168 * s, cy + .062 * s, z + .258 * s]
+      ], t => lerpVal(.092 * s, .070 * s, t), { color: st, radial: 14 });
+      // Grounded sturdy lion paw with 4 sculpted toes & curved stone claws
+      F.sph(B, 'paint', .088 * s, x + sx * .168 * s, cy + .052 * s, z + .305 * s, { s: [1.12, .60, 1.35], color: stL, seg: 14, rings: 9 });
+      for (const ti of [-1.25, -.42, .42, 1.25]) {
+        const tx = x + (sx * .168 + ti * .032) * s;
+        F.sph(B, 'paint', .026 * s, tx, cy + .032 * s, z + .392 * s, { s: [.86, .78, 1.35], color: stL, seg: 8, rings: 6 });
+        F.cone(B, 'paint', .012 * s, .028 * s, tx, cy + .018 * s, z + .428 * s, { rx: Math.PI * .62, color: stD, seg: 6 });
       }
     }
   }
 
   if (pawSide > 0) {
-    // Male Lion: Carved Brocade Sphere (绣球) with ribbon bands
-    const bx = x + pawSide * .15 * s, by = cy + .105 * s, bz = z + .36 * s;
-    F.sph(B, 'paint', .105 * s, bx, by, bz, { color: stAccent, seg: 16, rings: 12 });
-    F.torus(B, 'paint', .104 * s, .014 * s, bx, by, bz, { rx: .5, ry: .6, seg: 16, rseg: 6, color: stD });
-    F.torus(B, 'paint', .104 * s, .014 * s, bx, by, bz, { rx: -.6, ry: -.5, seg: 16, rseg: 6, color: stD });
+    // West Male Lion: Ornate Carved Brocade Sphere (镂空绣球) with intersecting silk ribbons, coin emblem & flowing tails
+    const bx = x + pawSide * .152 * s, by = cy + .112 * s, bz = z + .378 * s;
+    F.sph(B, 'paint', .112 * s, bx, by, bz, { color: stAccent, seg: 18, rings: 14 });
+    F.torus(B, 'paint', .111 * s, .016 * s, bx, by, bz, { rx: .55, ry: .55, seg: 20, rseg: 7, color: stL });
+    F.torus(B, 'paint', .111 * s, .016 * s, bx, by, bz, { rx: -.55, ry: -.55, seg: 20, rseg: 7, color: stL });
+    F.torus(B, 'paint', .110 * s, .013 * s, bx, by, bz, { rx: Math.PI / 2, seg: 20, rseg: 6, color: stD });
+    // Central brocade coin rosette
+    F.cyl(B, 'paint', .034 * s, .034 * s, .02 * s, bx, by + .01 * s, bz + .108 * s, { rx: Math.PI / 2, seg: 12, color: stL });
+    // Flowing stone ribbon trailing onto plinth
+    F.taper(B, 'paint', [
+      [bx + .06 * s, by - .04 * s, bz + .04 * s],
+      [bx + .14 * s, cy + .035 * s, bz + .06 * s],
+      [bx + .18 * s, cy + .02 * s, bz - .05 * s]
+    ], t => lerpVal(.024 * s, .014 * s, t), { color: stL, radial: 8 });
   } else {
-    // Female Lion: Playful Stone Cub (幼狮) nestled beneath her paw
-    const cx2 = x + pawSide * .15 * s, cy2 = cy + .06 * s, cz2 = z + .35 * s;
-    F.sph(B, 'paint', .095 * s, cx2, cy2 + .02 * s, cz2, { s: [1.1, .85, 1.25], color: stAccent, seg: 12, rings: 9 });
-    F.sph(B, 'paint', .072 * s, cx2 - pawSide * .04 * s, cy2 + .085 * s, cz2 + .075 * s, { color: stL, seg: 12, rings: 9 });
+    // East Female Lion: Detailed Playful Stone Lion Cub (戏幼狮) nestled beneath her protective paw!
+    const cx2 = x + pawSide * .152 * s, cy2 = cy + .058 * s, cz2 = z + .365 * s;
+    // Cub torso, legs & curled tail
+    F.sph(B, 'paint', .088 * s, cx2, cy2 + .022 * s, cz2 - .01 * s, { s: [1.15, .78, 1.32], color: stAccent, seg: 14, rings: 10 });
+    F.sph(B, 'paint', .074 * s, cx2 - pawSide * .045 * s, cy2 + .095 * s, cz2 + .075 * s, { s: [1.08, 1.0, 1.05], color: stL, seg: 14, rings: 10 });
+    // Cub mini snout, ears & dark expressive eyes
+    F.sph(B, 'paint', .032 * s, cx2 - pawSide * .055 * s, cy2 + .082 * s, cz2 + .132 * s, { s: [1.2, .8, .9], color: stL, seg: 10, rings: 7 });
     for (const ex of [-1, 1]) {
-      F.sph(B, 'paint', .015 * s, cx2 - pawSide * .04 * s + ex * .03 * s, cy2 + .10 * s, cz2 + .135 * s, { color: eyeCol, seg: 6, rings: 4 });
+      F.sph(B, 'paint', .015 * s, cx2 - pawSide * .045 * s + ex * .030 * s, cy2 + .110 * s, cz2 + .138 * s, { color: eyeCol, seg: 8, rings: 5 });
+      F.sph(B, 'paint', .024 * s, cx2 - pawSide * .045 * s + ex * .062 * s, cy2 + .142 * s, cz2 + .068 * s, { color: st, seg: 8, rings: 5 });
     }
+    // Cub tiny mane curls & playful raised paws
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      F.sph(B, 'paint', .024 * s, cx2 - pawSide * .045 * s + Math.cos(a) * .072 * s, cy2 + .095 * s + Math.sin(a) * .068 * s, cz2 + .05 * s, {
+        color: i % 2 ? stD : stAccent, seg: 7, rings: 5
+      });
+    }
+    F.taper(B, 'paint', [
+      [cx2 + .04 * s, cy2 + .05 * s, cz2 + .04 * s],
+      [cx2 + .02 * s, cy2 + .12 * s, cz2 + .06 * s]
+    ], () => .022 * s, { color: stL, radial: 8 });
   }
 
-  // 4. Majestic Sculpted Lion Head, Expressive Face & Spiral Curly Mane (螺髻鬃毛)
-  const hx = x, hy = cy + .72 * s, hz = z + .14 * s;
-  // Cranium & sculpted brow
-  F.sph(B, 'paint', .205 * s, hx, hy + .02 * s, hz + .03 * s, { s: [1.08, .98, 1.05], color: stL, seg: 18, rings: 14 });
-  // Prominent brow ridges & bridge of nose
+  // 4. Majestic Sculpted Lion Head, Furrowed Brows, Rolling Mouth Pearl & 3-Tier Spiral Mane (螺髻鬃毛)
+  const hx = x, hy = cy + .75 * s, hz = z + .15 * s;
+  // Cranium & broad temple
+  F.sph(B, 'paint', .210 * s, hx, hy + .02 * s, hz + .025 * s, { s: [1.10, 1.00, 1.08], color: stL, seg: 20, rings: 16 });
+  // Prominent S-curved furrowed brows (剑眉怒目)
   for (const sx of [-1, 1]) {
-    F.sph(B, 'paint', .065 * s, hx + sx * .095 * s, hy + .095 * s, hz + .175 * s, { s: [1.2, .7, .85], rz: -sx * .28, color: st, seg: 10, rings: 8 });
+    F.taper(B, 'paint', [
+      [hx + sx * .032 * s, hy + .098 * s, hz + .208 * s],
+      [hx + sx * .108 * s, hy + .128 * s, hz + .192 * s],
+      [hx + sx * .168 * s, hy + .108 * s, hz + .152 * s]
+    ], t => lerpVal(.038 * s, .024 * s, t), { color: st, radial: 10 });
   }
-  F.sph(B, 'paint', .095 * s, hx, hy - .015 * s, hz + .22 * s, { s: [1.22, .82, .95], color: stL, seg: 14, rings: 10 });
-  // Flared lion nostrils & jowls
+  // Sculpted upper eyelids, bulging guardian eyes, obsidian pupils & tiny specular catchlight
   for (const sx of [-1, 1]) {
-    F.sph(B, 'paint', .068 * s, hx + sx * .095 * s, hy - .055 * s, hz + .20 * s, { s: [1.05, .86, .95], color: stL, seg: 12, rings: 8 });
-    F.sph(B, 'paint', .022 * s, hx + sx * .042 * s, hy - .015 * s, hz + .295 * s, { color: stD, seg: 8, rings: 6 });
+    F.torus(B, 'paint', .045 * s, .012 * s, hx + sx * .102 * s, hy + .050 * s, hz + .188 * s, { ry: sx * .35, seg: 14, rseg: 6, color: stD });
+    F.sph(B, 'paint', .043 * s, hx + sx * .102 * s, hy + .048 * s, hz + .192 * s, { color: stL, seg: 12, rings: 10 });
+    F.sph(B, 'paint', .026 * s, hx + sx * .107 * s, hy + .048 * s, hz + .225 * s, { color: eyeCol, seg: 12, rings: 8 });
+    F.sph(B, 'paint', .008 * s, hx + sx * .115 * s, hy + .058 * s, hz + .246 * s, { color: fangCol, seg: 6, rings: 4 });
   }
-  // Open roaring/smiling lower jaw + subtle dark mouth recess + carved fangs
-  F.sph(B, 'paint', .078 * s, hx, hy - .12 * s, hz + .205 * s, { s: [1.25, .62, .92], color: st, seg: 12, rings: 8 });
-  F.box(B, 'paint', .12 * s, .048 * s, .06 * s, hx, hy - .105 * s, hz + .23 * s, { color: 2435118 });
+  // Broad sculpted lion bridge of nose, flared nostrils & textured whisker jowls
+  F.sph(B, 'paint', .096 * s, hx, hy - .012 * s, hz + .232 * s, { s: [1.28, .82, .98], color: stL, seg: 16, rings: 12 });
+  F.sph(B, 'paint', .048 * s, hx, hy + .018 * s, hz + .278 * s, { s: [1.35, .75, .75], color: stAccent, seg: 12, rings: 8 });
   for (const sx of [-1, 1]) {
-    F.cone(B, 'paint', .015 * s, .036 * s, hx + sx * .048 * s, hy - .095 * s, hz + .262 * s, { rx: Math.PI, color: 14606046, seg: 6 });
+    F.sph(B, 'paint', .076 * s, hx + sx * .102 * s, hy - .055 * s, hz + .210 * s, { s: [1.08, .86, .98], color: stL, seg: 14, rings: 10 });
+    F.sph(B, 'paint', .022 * s, hx + sx * .044 * s, hy - .015 * s, hz + .310 * s, { color: stD, seg: 8, rings: 6 });
+    // Sculpted cheek whisker curls
+    F.sph(B, 'paint', .034 * s, hx + sx * .168 * s, hy - .055 * s, hz + .165 * s, { s: [.85, .85, 1.2], color: stAccent, seg: 8, rings: 6 });
   }
-  // Expressive bulging traditional guardian-lion eyes
+  // Open roaring lower jaw, dark recessed mouth cavity, curled tongue, 4 fangs & carved rolling stone pearl (口含石珠)!
+  F.sph(B, 'paint', .084 * s, hx, hy - .132 * s, hz + .212 * s, { s: [1.28, .64, .95], color: st, seg: 14, rings: 10 });
+  F.box(B, 'paint', .135 * s, .062 * s, .085 * s, hx, hy - .118 * s, hz + .225 * s, { color: 1842726 });
+  // Carved rolling stone pearl nestled inside the open roaring mouth!
+  F.sph(B, 'paint', .036 * s, hx, hy - .092 * s, hz + .248 * s, { color: fangCol, seg: 12, rings: 9 });
   for (const sx of [-1, 1]) {
-    F.sph(B, 'paint', .042 * s, hx + sx * .098 * s, hy + .045 * s, hz + .185 * s, { color: stL, seg: 10, rings: 8 });
-    F.sph(B, 'paint', .026 * s, hx + sx * .102 * s, hy + .045 * s, hz + .216 * s, { color: eyeCol, seg: 10, rings: 8 });
+    // Upper & lower fangs
+    F.cone(B, 'paint', .015 * s, .040 * s, hx + sx * .054 * s, hy - .088 * s, hz + .272 * s, { rx: Math.PI, color: fangCol, seg: 7 });
+    F.cone(B, 'paint', .013 * s, .032 * s, hx + sx * .048 * s, hy - .126 * s, hz + .268 * s, { color: fangCol, seg: 7 });
   }
-  // Flared sculpted ears tucked into crown mane
+  // Sculpted goatee chin curls
+  for (const gx of [-.045, 0, .045]) {
+    F.sph(B, 'paint', .032 * s, hx + gx * s, hy - .168 * s, hz + .215 * s, { color: stAccent, seg: 8, rings: 6 });
+  }
+  // Sculpted folded guardian-lion ears with recessed inner conch
   for (const sx of [-1, 1]) {
-    F.sph(B, 'paint', .068 * s, hx + sx * .20 * s, hy + .135 * s, hz + .03 * s, { s: [.65, 1.05, .85], rz: -sx * .45, color: st, seg: 10, rings: 8 });
+    F.sph(B, 'paint', .074 * s, hx + sx * .215 * s, hy + .142 * s, hz + .035 * s, { s: [.62, 1.12, .88], rz: -sx * .48, color: st, seg: 12, rings: 9 });
+    F.sph(B, 'paint', .042 * s, hx + sx * .208 * s, hy + .138 * s, hz + .068 * s, { s: [.55, .95, .65], rz: -sx * .48, color: stD, seg: 8, rings: 6 });
   }
-  // Lush Spiral Stone Curls (螺髻) forming the traditional royal mane
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    const mx = hx + Math.cos(a) * .225 * s;
-    const my = hy + .02 * s + Math.sin(a) * .205 * s;
-    const mz = hz + (.02 - Math.abs(Math.cos(a)) * .03) * s;
-    F.sph(B, 'paint', .064 * s, mx, my, mz, { color: i % 2 ? stD : stAccent, seg: 10, rings: 7 });
+  // Lush 3-Tier Spiral Stone Curls (三层螺髻鬃毛 — 36 sculpted rosettes catching moonlight!)
+  // Tier 1: Front crown & cheek halo (14 curls)
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * TAU;
+    const mx = hx + Math.cos(a) * .232 * s;
+    const my = hy + .022 * s + Math.sin(a) * .215 * s;
+    const mz = hz + (.028 - Math.abs(Math.cos(a)) * .038) * s;
+    const col = i % 3 === 0 ? stL : i % 3 === 1 ? stAccent : stD;
+    F.sph(B, 'paint', .062 * s, mx, my, mz, { color: col, seg: 10, rings: 8 });
+    F.torus(B, 'paint', .042 * s, .012 * s, mx, my, mz + .022 * s, { seg: 10, rseg: 4, color: stD });
   }
-  // Cascading rear neck & upper-back mane curls
-  for (let row = 0; row < 2; row++) {
-    for (let k = -2; k <= 2; k++) {
-      F.sph(B, 'paint', .068 * s, hx + k * .082 * s, hy - (.06 + row * .12) * s, hz - (.13 + row * .045) * s, {
+  // Tier 2: Crown top crest curls (5 curls)
+  for (let i = -2; i <= 2; i++) {
+    F.sph(B, 'paint', .058 * s, hx + i * .078 * s, hy + (.225 - Math.abs(i) * .022) * s, hz - .045 * s, {
+      color: i % 2 ? stL : stAccent, seg: 10, rings: 7
+    });
+  }
+  // Tier 3: Cascading rear neck & upper-back mane rows (3 rows × 5-6 curls)
+  for (let row = 0; row < 3; row++) {
+    const span = row === 2 ? 2 : 2;
+    for (let k = -span; k <= span; k++) {
+      F.sph(B, 'paint', (.066 - row * .005) * s, hx + k * .085 * s, hy - (.04 + row * .115) * s, hz - (.135 + row * .042) * s, {
         color: (row + k) % 2 ? stD : stAccent, seg: 10, rings: 7
       });
     }
   }
-  // 5. Sweeping Flame-Curled Tail (火焰尾) rising gracefully up the spine
+
+  // 5. Sweeping Carved Flame-Scroll Tail (火焰宝尾) hugging the spine & flaring into a 3-lobe cloud plume
   F.taper(B, 'paint', [
-    [x, cy + .19 * s, z - .37 * s],
-    [x, cy + .33 * s, z - .44 * s],
-    [x, cy + .48 * s, z - .36 * s],
-    [x, cy + .54 * s, z - .26 * s]
-  ], t => lerpVal(.045 * s, .072 * s, Math.sin(t * Math.PI * .78)), { color: stD, radial: 10 });
-  F.sph(B, 'paint', .078 * s, x, cy + .545 * s, z - .25 * s, { s: [.9, 1.15, .9], color: stAccent, seg: 10, rings: 8 });
+    [x, cy + .18 * s, z - .38 * s],
+    [x, cy + .32 * s, z - .46 * s],
+    [x, cy + .48 * s, z - .38 * s],
+    [x, cy + .56 * s, z - .27 * s]
+  ], t => lerpVal(.046 * s, .075 * s, Math.sin(t * Math.PI * .78)), { color: stD, radial: 12 });
+  F.sph(B, 'paint', .082 * s, x, cy + .57 * s, z - .26 * s, { s: [.95, 1.18, .92], color: stL, seg: 12, rings: 9 });
+  for (const sx of [-1, 1]) {
+    F.sph(B, 'paint', .055 * s, x + sx * .068 * s, cy + .51 * s, z - .30 * s, { s: [.85, 1.25, .85], rz: sx * .42, color: stAccent, seg: 10, rings: 7 });
+  }
 }
 
 function addLeafSpray(B, F, ox, oy, oz, radius, leafCount, scale, greens, upward = .32) {

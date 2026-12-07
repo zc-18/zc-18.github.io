@@ -22,6 +22,7 @@ import {
   buildOuterWallsAndGate, buildMainHall, buildEastTeaShop, buildWestTeaKitchen
 } from './courtyard-zones.js';
 import { buildCourtyardActivities } from './courtyard-activities.js';
+import { buildSecretSanctuary } from './courtyard-secret.js';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -855,7 +856,7 @@ function buildCyberLayer(ctx) {
     // 1. South courtyard inner brick wall (west of gate, facing north into courtyard)
     { v: 0, w: 2.05, h: 1.18, x: -5.25, y: 1.98, z: z1 - .28, ry: Math.PI, ph: .4 },
     // 2. East Tea Shop outer alley brick wall (clean brick right below OPEN sign, facing east into Deep Alley)
-    { v: 1, w: 1.58, h: .92, x: 9.918, y: 1.28, z: -2.42, ry: Math.PI / 2, ph: 2.5 },
+    { v: 1, w: 1.58, h: .92, x: 9.73, y: 1.28, z: -2.42, ry: Math.PI / 2, ph: 2.5 },
     // 3. South outer street brick wall (east of gate, facing south toward street)
     { v: 2, w: 1.95, h: 1.12, x: 1.55, y: 2.05, z: southOut + .02, ry: 0, ph: 4.6 },
     // 4. Main Hall north exterior wall (beside Back Door, facing north into bamboo garden)
@@ -888,8 +889,16 @@ function buildCyberLayer(ctx) {
  * Smooth ramps for ALL 7 doors (Main Hall front/back, East/West courtyard & outer side doors, South Gate).
  */
 export function groundYAt(x, z) {
-  // Main Hall woven bamboo cooling mat (top surface y = 0.468, walkable!)
-  if (x >= -3.95 && x <= .45 && z >= -10.9 && z <= -7.7) return .468;
+  // Main Hall woven bamboo cooling mat (y = 0.468) + 4 walkable brocade cushions (smooth stair-like rise to y = 0.613!)
+  if (x >= -3.95 && x <= .45 && z >= -10.9 && z <= -7.7) {
+    const cushions = [[-3.17, -9.3], [-.33, -9.3], [-1.75, -8.42], [-1.75, -10.18]];
+    for (let i = 0; i < cushions.length; i++) {
+      const d = Math.hypot(x - cushions[i][0], z - cushions[i][1]);
+      if (d <= .28) return .613;
+      if (d < .42) return lerpVal(.613, .468, (d - .28) / .14);
+    }
+    return .468;
+  }
   // North Main Hall plinth + central front steps + north back door steps
   if (x >= -12.8 && x <= 4.7 && z >= -13.0 && z <= -4.8) return .44;
   if (x >= -3.8 && x <= .3 && z > -4.8 && z < -4.0) {
@@ -971,10 +980,7 @@ export function createCourtyardObstacles() {
     [-3.32, -.18, -12.35, -11.82],   // Hall north altar table
     [.25, 2.75, -12.35, -11.82],     // Hall north-east shelf
     [-2.75, -.75, -9.80, -8.80],     // Hall central low tea table
-    [-3.52, -2.82, -9.65, -8.95],    // Physicalized West brocade tea cushion
-    [-.68, .02, -9.65, -8.95],       // Physicalized East brocade tea cushion
-    [-2.10, -1.40, -8.77, -8.07],    // Physicalized South brocade tea cushion (puppy hops onto it for 'tea'!)
-    [-2.10, -1.40, -10.53, -9.83],   // Physicalized North brocade tea cushion
+    // Note: The 4 brocade cushions around the low tea table are now walkable like stairs via groundYAt!
     [.85, 2.65, -11.08, -10.12],     // Hall 3-panel carved folding screen
     [2.82, 4.18, -12.35, -10.02],    // Hall NE kettle & water vat corner
     [.42, .84, -7.12, -6.74],        // Hall holo menu pedestal
@@ -985,7 +991,7 @@ export function createCourtyardObstacles() {
     [4.28, 4.72, 3.42, 4.65],        // East shop west wall (south of doorway)
     [3.52, 4.30, .44, .72],          // East courtyard stair north cheek curb (垂带石)
     [3.52, 4.30, 3.38, 3.66],        // East courtyard stair south cheek curb (垂带石)
-    [4.5, 8.65, -5.3, -4.58],        // East shop north wall + apothecary chest + Duobaoge (clear to eastSide!)
+    [4.5, 9.65, -5.45, -4.58],       // East shop north wall + apothecary chest + Duobaoge (seals Secret Sanctuary south edge; clear of eastSide z=-4.5..-3.5!)
     [4.5, 9.8, 3.68, 4.65],          // East shop south wall + low sideboard + grain baskets
     [8.95, 9.85, -5.2, -4.55],       // East shop east wall (north of East Alley Side Door)
     [8.95, 9.85, -3.45, 4.65],       // East shop east wall + mural console + alley counter + bookshelf
@@ -1007,6 +1013,19 @@ export function createCourtyardObstacles() {
     [-13.1, -7.9, -5.3, -3.92],      // West kitchen north wall + warm tea-roasting stove
     [-13.1, -7.9, 3.22, 4.15],       // West kitchen south wall + bookshelf + kettle & water vat
     [-11.24, -9.66, -.12, 1.18],     // West kitchen central prep tea table + tucked stools
+
+    // --- NE Secret Sanctuary (友链星渊) Perimeter & Interactive 3D Attractions ---
+    [4.5, 6.05, -13.28, -12.72],     // Secret Sanctuary north wall (west of Cyber Vortex Portal x=6.05..7.95)
+    [7.95, 9.8, -13.28, -12.72],     // Secret Sanctuary north wall (east of Cyber Vortex Portal)
+    [6.42, 7.58, -9.68, -8.52],      // Central Floating Celestial Armillary Lotus Fountain
+    [4.96, 5.88, -6.38, -5.46],      // SW Crystal Wishing Tree planter
+    [8.12, 9.04, -6.38, -5.46],      // SE Neon Cyber Gachapon Fortune Machine
+    [4.98, 5.66, -11.19, -10.51],    // Friend Shrine 1 (xvsf)
+    [4.98, 5.66, -7.89, -7.21],      // Friend Shrine 2 (zhz0177)
+    [6.66, 7.34, -6.46, -5.78],      // Friend Shrine 3 (bxhhf)
+    [8.34, 9.02, -7.89, -7.21],      // Friend Shrine 4 (huangdi)
+    [8.34, 9.02, -11.19, -10.51],    // Friend Shrine 5 (curlysean)
+    [9.48, 9.82, -14.32, -13.98],    // NE Alley Vortex guide signpost pole
 
     // --- Courtyard Perimeter Walls & Gate Cheek Curbs ---
     [-13.15, -12.72, 4.2, 6.82],     // West outer wall south segment
@@ -1168,6 +1187,7 @@ export function buildCourtyardWorld(renderer, scene, { lowPower = false, reduced
   buildCentralCourtyard(ctx);
   buildStreetAndAlley(ctx);
   buildCyberLayer(ctx);
+  ctx.secret = buildSecretSanctuary(ctx);
   const activities = buildCourtyardActivities(ctx);
 
   // Instantiate PlantSystem BEFORE flushing GeometryBatcher so banana palm stems
@@ -1218,7 +1238,7 @@ export function buildCourtyardWorld(renderer, scene, { lowPower = false, reduced
   const getWallOccluders = () => {
     const list = staticOccluders.slice();
     for (const door of Object.values(ctx.doors)) {
-      if (door && door.mix < .35 && door.leafGroups) {
+      if (door && (!door.isOpen || door.mix < .65) && door.leafGroups) {
         for (const lg of door.leafGroups) {
           lg.traverse(child => {
             if (child.isMesh && !child.userData?.isDoorHitProxy) list.push(child);
@@ -1255,6 +1275,7 @@ export function buildCourtyardWorld(renderer, scene, { lowPower = false, reduced
     dyn,
     signsGrp,
     activities,
+    secret: ctx.secret,
     doors: ctx.doors,
     lanterns,
     plants,

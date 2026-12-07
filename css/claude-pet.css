@@ -210,3 +210,49 @@
   .cl-pet-activity-progress { top: 82px; left: auto; right: 16px; transform: none; width: 240px; }
   .cl-pet-joy { width: 78px; height: 78px; bottom: 16px; left: max(16px, env(safe-area-inset-left)); }
 }
+
+/* Exquisite Friend-Link Confirmation Modal & Thread-Bound Classical-Cyber Book Reader Modal */
+.cl-pet-modal-backdrop { position: absolute; inset: 0; z-index: 16; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(circle at 50% 42%, rgba(10, 18, 42, .68), rgba(4, 7, 18, .84)); backdrop-filter: blur(10px); pointer-events: auto; animation: clPetModalIn .2s ease-out; }
+@keyframes clPetModalIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
+.cl-pet-friend-modal, .cl-pet-book-modal { position: relative; width: min(440px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; border-radius: 22px; color: #f6efe2; background: linear-gradient(160deg, rgba(16, 26, 54, .96), rgba(9, 14, 30, .97)); border: 1px solid rgba(110, 224, 255, .36); box-shadow: 0 24px 64px rgba(2, 5, 16, .82), 0 0 0 1px rgba(255, 207, 112, .16) inset; backdrop-filter: blur(22px); }
+.cl-pet-friend-modal { padding: 26px 24px 22px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; border-color: color-mix(in srgb, var(--friend-accent, #35e8ff) 55%, rgba(255, 207, 112, .35)); }
+.cl-pet-modal-x { position: absolute; top: 14px; right: 14px; }
+.cl-pet-friend-badge { font: 11px/1.3 var(--font-mono); letter-spacing: .12em; color: var(--friend-accent, #5ceeff); background: rgba(53, 232, 255, .10); border: 1px solid color-mix(in srgb, var(--friend-accent, #35e8ff) 42%, transparent); border-radius: 999px; padding: 5px 12px; }
+.cl-pet-friend-avatar-wrap { position: relative; width: 104px; height: 104px; margin: 6px 0 2px; border-radius: 50%; padding: 4px; background: linear-gradient(135deg, var(--friend-accent, #35e8ff), #ffcf70); box-shadow: 0 0 28px color-mix(in srgb, var(--friend-accent, #35e8ff) 48%, transparent); }
+.cl-pet-friend-avatar-wrap img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: #0d162c; border: 2px solid #0b1328; }
+.cl-pet-friend-name { margin: 2px 0 0; font-size: 22px; line-height: 1.25; color: #fff5e0; text-shadow: 0 2px 12px rgba(0, 0, 0, .5); }
+.cl-pet-friend-desc { margin: 0; font-size: 13.5px; line-height: 1.6; color: #c7d9ee; max-width: 340px; }
+.cl-pet-friend-url { font: 11.5px/1.4 var(--font-mono); color: #8de6ff; background: rgba(6, 12, 28, .66); border: 1px solid rgba(92, 218, 255, .24); border-radius: 10px; padding: 6px 12px; max-width: 100%; overflow-wrap: anywhere; }
+.cl-pet-friend-ask { margin: 4px 0 2px; font-size: 13px; color: #ffe0a0; }
+.cl-pet-modal-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; margin-top: 4px; }
+#cl-pet .cl-pet-modal-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 22px; border-radius: 12px; text-decoration: none; font-size: 14px; font-weight: 600; color: #091326; background: linear-gradient(135deg, var(--friend-accent, #4ceeff), #ffcf70); border: 1px solid rgba(255, 240, 200, .7); box-shadow: 0 8px 24px rgba(53, 232, 255, .32); transition: transform .16s, filter .16s; }
+#cl-pet .cl-pet-modal-primary:hover { transform: translateY(-1px); filter: brightness(1.07); }
+#cl-pet .cl-pet-modal-secondary { padding: 9px 18px; border-radius: 12px; font-size: 13.5px; color: #dce9f8; background: rgba(24, 38, 72, .72); border: 1px solid rgba(110, 224, 255, .30); transition: background .16s, border-color .16s; }
+#cl-pet .cl-pet-modal-secondary:hover { background: rgba(34, 52, 92, .88); border-color: rgba(130, 236, 255, .62); }
+
+/* Classical-Cyber Thread-Bound Book Reader Modal */
+.cl-pet-book-modal { width: min(540px, 100%); padding: 22px 24px 20px; display: flex; flex-direction: column; gap: 14px; border-color: color-mix(in srgb, var(--book-accent, #ffcf70) 48%, rgba(255, 207, 112, .35)); background: linear-gradient(170deg, rgba(20, 28, 56, .97), rgba(11, 16, 34, .98)); }
+.cl-pet-book-modal::before { content: ''; position: absolute; left: 16px; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, transparent, rgba(255, 207, 112, .38), transparent); pointer-events: none; }
+.cl-pet-book-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 10px; }
+.cl-pet-book-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cl-pet-book-tag { font: 11px/1.2 var(--font-mono); color: #0a1428; background: linear-gradient(90deg, var(--book-accent, #5ceeff), #ffd582); padding: 4px 10px; border-radius: 999px; font-weight: 700; }
+.cl-pet-book-loc { font-size: 12px; color: #9db9d6; }
+.cl-pet-book-title { margin: 0; padding-left: 10px; font-size: 21px; line-height: 1.35; color: #fff4df; border-bottom: 1px solid rgba(255, 207, 112, .22); padding-bottom: 10px; }
+.cl-pet-book-body { padding: 14px 16px 14px 18px; border-radius: 14px; background: rgba(7, 12, 26, .58); border: 1px solid rgba(110, 224, 255, .18); color: #efe6d5; font-size: 15px; line-height: 1.9; min-height: 154px; }
+.cl-pet-book-body p { margin: 0 0 12px; }
+.cl-pet-book-body p:last-child { margin-bottom: 0; }
+.cl-pet-book-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-left: 10px; }
+.cl-pet-book-pager { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #a9c5e0; }
+#cl-pet .cl-pet-book-pager button { padding: 6px 12px; border-radius: 9px; font-size: 12.5px; background: rgba(20, 34, 66, .72); }
+.cl-pet-book-foot-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+#cl-pet .cl-pet-book-link { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 11px; text-decoration: none; font-size: 13px; color: #ffdf96; background: rgba(255, 207, 112, .12); border: 1px solid rgba(255, 207, 112, .42); transition: background .16s, border-color .16s; }
+#cl-pet .cl-pet-book-link:hover { background: rgba(255, 207, 112, .24); border-color: rgba(255, 224, 150, .78); }
+@media (max-width: 600px) {
+  .cl-pet-friend-modal { padding: 22px 18px 18px; }
+  .cl-pet-book-modal { padding: 18px 16px 16px; }
+  .cl-pet-book-title { font-size: 18px; }
+  .cl-pet-book-body { font-size: 14px; line-height: 1.8; min-height: 128px; }
+  .cl-pet-book-foot { flex-direction: column; align-items: stretch; }
+  .cl-pet-book-pager { justify-content: space-between; }
+  .cl-pet-book-foot-right { margin-left: 0; justify-content: flex-end; }
+}
