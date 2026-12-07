@@ -434,7 +434,7 @@
     const loading = document.createElement('div');
     loading.className = 'cl-pet-loading';
     loading.setAttribute('role', 'status');
-    loading.innerHTML = '<img src="/img/pet-original.png" alt="" width="64" height="64"><span>正在打开小屋</span>';
+    loading.innerHTML = '<img src="/img/pet-original.png" alt="" width="64" height="64"><span>正在推开听雨轩之门</span>';
     document.body.append(loading);
     load().then(pet => { if (token === generation) pet.open(); }).catch(error).finally(() => {
       button.removeAttribute('aria-busy');

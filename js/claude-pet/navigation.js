@@ -1,121 +1,235 @@
 import * as THREE from '../lib/pet/three.module.js';
-import { ROOM } from './studio.js';
+import { groundYAt } from './courtyard-world.js';
 
-// A rotation-independent envelope includes ears, raised paws and the curled tail.
-export const PET_RADIUS = 1.42;
-const STEP = .4;
+export const COURTYARD_BOUNDS = {
+  minX: -15.4,
+  maxX: 15.4,
+  minZ: -15.4,
+  maxZ: 15.4
+};
+
+// Tight puppy collision radius (puppy scaled to 0.255 -> ~0.32m wide): zero invisible air-wall feel!
+export const PET_RADIUS = .24;
+const STEP = .45;
 
 export class RoomNavigation {
-  constructor(boxes) {
-    this.boxes = boxes.map(({ box }) => box);
+  constructor(obstacles, yFn = groundYAt, dynamicBlocksFn = null) {
+    this.yAt = yFn;
+    this.dynamicBlocksFn = dynamicBlocksFn;
+    this.boxes = obstacles.map(entry => {
+      if (Array.isArray(entry)) {
+        return { minX: entry[0], maxX: entry[1], minZ: entry[2], maxZ: entry[3] };
+      }
+      const b = entry.box || entry;
+      return { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
+    });
+
     this.nodes = [];
     this.lookup = new Map();
-    for (let z = ROOM.minZ + PET_RADIUS + .05, row = 0; z < ROOM.maxZ - PET_RADIUS; z += STEP, row++) {
-      for (let x = ROOM.minX + PET_RADIUS + .05, col = 0; x < ROOM.maxX - PET_RADIUS; x += STEP, col++) {
-        const point = new THREE.Vector3(x, 0, z);
+    for (let z = COURTYARD_BOUNDS.minZ + PET_RADIUS + .05, row = 0; z <= COURTYARD_BOUNDS.maxZ - PET_RADIUS; z += STEP, row++) {
+      for (let x = COURTYARD_BOUNDS.minX + PET_RADIUS + .05, col = 0; x <= COURTYARD_BOUNDS.maxX - PET_RADIUS; x += STEP, col++) {
+        const point = new THREE.Vector3(x, this.yAt(x, z), z);
         if (!this.isFree(point)) continue;
         const node = { point, col, row, neighbors: [] };
         this.nodes.push(node);
         this.lookup.set(`${col},${row}`, node);
       }
     }
-    for (const node of this.nodes) for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
-      if (!x && !z) continue;
-      const next = this.lookup.get(`${node.col + x},${node.row + z}`);
-      if (next && this.clearLine(node.point, next.point)) node.neighbors.push(next);
+
+    for (const node of this.nodes) {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          if (!dx && !dz) continue;
+          const next = this.lookup.get(`${node.col + dx},${node.row + dz}`);
+          if (next && this.clearLine(node.point, next.point)) {
+            node.neighbors.push(next);
+          }
+        }
+      }
     }
-    // Only sample the connected floor reachable from the initial position.
-    const seed = this.nearestNode(new THREE.Vector3());
-    const connected = new Set([seed]), queue = [seed];
-    for (let i = 0; i < queue.length; i++) for (const neighbor of queue[i].neighbors) {
-      if (!connected.has(neighbor)) { connected.add(neighbor); queue.push(neighbor); }
+
+    // Keep only the single connected walkable graph reachable from central courtyard (-1.75, 0, 0.5).
+    const seed = this.nearestNode(new THREE.Vector3(-1.75, 0, .5));
+    const connected = new Set([seed]);
+    const queue = [seed];
+    for (let i = 0; i < queue.length; i++) {
+      for (const neighbor of queue[i].neighbors) {
+        if (!connected.has(neighbor)) {
+          connected.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
     }
     this.nodes = this.nodes.filter(node => connected.has(node));
   }
 
-  isFree(point, radius = PET_RADIUS) {
+  groundY(x, z) {
+    return this.yAt(x, z);
+  }
+
+  isFree(point, radius = PET_RADIUS, { unbounded = false, respectDoors = false } = {}) {
     const { x, z } = point;
-    if (x < ROOM.minX + radius || x > ROOM.maxX - radius || z < ROOM.minZ + radius || z > ROOM.maxZ - radius) return false;
-    return this.boxes.every(box => {
-      const dx = x - THREE.MathUtils.clamp(x, box.min.x, box.max.x);
-      const dz = z - THREE.MathUtils.clamp(z, box.min.z, box.max.z);
-      return dx * dx + dz * dz >= radius * radius;
-    });
+    if (!unbounded && (
+      x < COURTYARD_BOUNDS.minX + radius ||
+      x > COURTYARD_BOUNDS.maxX - radius ||
+      z < COURTYARD_BOUNDS.minZ + radius ||
+      z > COURTYARD_BOUNDS.maxZ - radius
+    )) return false;
+    const r2 = radius * radius;
+    for (let i = 0; i < this.boxes.length; i++) {
+      const b = this.boxes[i];
+      const cx = x < b.minX ? b.minX : x > b.maxX ? b.maxX : x;
+      const cz = z < b.minZ ? b.minZ : z > b.maxZ ? b.maxZ : z;
+      const dx = x - cx, dz = z - cz;
+      if (dx * dx + dz * dz < r2) return false;
+    }
+    if (respectDoors && this.dynamicBlocksFn) {
+      const dyn = this.dynamicBlocksFn();
+      for (let i = 0; i < dyn.length; i++) {
+        const b = dyn[i];
+        const cx = x < b[0] ? b[0] : x > b[1] ? b[1] : x;
+        const cz = z < b[2] ? b[2] : z > b[3] ? b[3] : z;
+        const dx = x - cx, dz = z - cz;
+        if (dx * dx + dz * dz < r2) return false;
+      }
+    }
+    return true;
   }
 
   clearLine(a, b, radius = PET_RADIUS) {
-    const steps = Math.max(1, Math.ceil(a.distanceTo(b) / .12));
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const dist = Math.hypot(dx, dz);
+    const steps = Math.max(1, Math.ceil(dist / .16));
     const sample = new THREE.Vector3();
-    for (let i = 0; i <= steps; i++) if (!this.isFree(sample.lerpVectors(a, b, i / steps), radius)) return false;
+    let prevY = this.yAt(a.x, a.z);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const sx = a.x + dx * t;
+      const sz = a.z + dz * t;
+      const sy = this.yAt(sx, sz);
+      // Prevent jumping laterally off the 0.44m hall plinth without using the stairs.
+      if (Math.abs(sy - prevY) > .24) return false;
+      prevY = sy;
+      sample.set(sx, sy, sz);
+      if (!this.isFree(sample, radius)) return false;
+    }
     return true;
   }
 
   nearestNode(point) {
-    let best, distance = Infinity;
-    for (const node of this.nodes) {
-      const candidate = node.point.distanceToSquared(point);
-      if (candidate < distance) { best = node; distance = candidate; }
+    let best = this.nodes[0];
+    let bestDist = Infinity;
+    for (let i = 0; i < this.nodes.length; i++) {
+      const p = this.nodes[i].point;
+      const dx = p.x - point.x, dz = p.z - point.z;
+      const d = dx * dx + dz * dz;
+      if (d < bestDist) {
+        best = this.nodes[i];
+        bestDist = d;
+      }
     }
     return best;
   }
 
   nearest(point) {
-    const node = this.nearestNode(point);
-    return this.isFree(point) && this.clearLine(point, node.point) ? point.clone().setY(0) : node.point.clone();
+    const proj = new THREE.Vector3(point.x, this.yAt(point.x, point.z), point.z);
+    const node = this.nearestNode(proj);
+    if (!node) return proj;
+    return this.isFree(proj) && this.clearLine(proj, node.point) ? proj : node.point.clone();
   }
 
-  sample(maxRadius = Infinity) {
-    const choices = this.nodes.filter(node => node.point.length() < maxRadius);
+  sample(maxRadius = Infinity, origin = null) {
+    const ox = origin ? origin.x : -1.75;
+    const oz = origin ? origin.z : .5;
+    const r2 = maxRadius * maxRadius;
+    const choices = this.nodes.filter(node => {
+      const dx = node.point.x - ox, dz = node.point.z - oz;
+      return dx * dx + dz * dz <= r2;
+    });
     const pool = choices.length ? choices : this.nodes;
     return pool[Math.floor(Math.random() * pool.length)].point.clone();
   }
 
   path(from, destination) {
+    const startPt = new THREE.Vector3(from.x, this.yAt(from.x, from.z), from.z);
     const goal = this.nearest(destination);
-    if (this.clearLine(from, goal)) return [goal];
-    const start = this.nearestNode(from), end = this.nearestNode(goal);
-    const open = new Set([start]), closed = new Set(), previous = new Map();
-    const cost = new Map([[start, 0]]), estimate = new Map([[start, start.point.distanceTo(goal)]]);
+    if (this.clearLine(startPt, goal)) return [goal];
+
+    const start = this.nearestNode(startPt);
+    const end = this.nearestNode(goal);
+    if (!start || !end) return [goal];
+
+    const open = new Set([start]);
+    const closed = new Set();
+    const previous = new Map();
+    const cost = new Map([[start, 0]]);
+    const estimate = new Map([[start, Math.hypot(start.point.x - goal.x, start.point.z - goal.z)]]);
+
     while (open.size) {
-      let current, smallest = Infinity;
-      for (const node of open) if (estimate.get(node) < smallest) { current = node; smallest = estimate.get(node); }
+      let current = null, smallest = Infinity;
+      for (const node of open) {
+        const f = estimate.get(node);
+        if (f < smallest) { current = node; smallest = f; }
+      }
       if (current === end) {
         const points = [goal];
         for (let node = end; node; node = previous.get(node)) points.unshift(node.point.clone());
-        // Greedy visibility smoothing keeps turns continuous without cutting corners.
+        // Greedy visibility smoothing keeps trajectories natural and continuous.
         const smooth = [];
-        let anchor = from;
+        let anchor = startPt;
         for (let i = 0; i < points.length;) {
           let farthest = i;
-          for (let j = points.length - 1; j > i; j--) if (this.clearLine(anchor, points[j])) { farthest = j; break; }
-          smooth.push(points[farthest]); anchor = points[farthest]; i = farthest + 1;
+          for (let j = points.length - 1; j > i; j--) {
+            if (this.clearLine(anchor, points[j])) { farthest = j; break; }
+          }
+          smooth.push(points[farthest]);
+          anchor = points[farthest];
+          i = farthest + 1;
         }
         return smooth;
       }
-      open.delete(current); closed.add(current);
+      open.delete(current);
+      closed.add(current);
       for (const next of current.neighbors) {
         if (closed.has(next)) continue;
-        const nextCost = cost.get(current) + current.point.distanceTo(next.point);
+        const stepDist = Math.hypot(current.point.x - next.point.x, current.point.z - next.point.z);
+        const nextCost = cost.get(current) + stepDist;
         if (nextCost >= (cost.get(next) ?? Infinity)) continue;
-        previous.set(next, current); cost.set(next, nextCost);
-        estimate.set(next, nextCost + next.point.distanceTo(goal)); open.add(next);
+        previous.set(next, current);
+        cost.set(next, nextCost);
+        estimate.set(next, nextCost + Math.hypot(next.point.x - goal.x, next.point.z - goal.z));
+        open.add(next);
       }
     }
-    return [from.clone()];
+    return [startPt];
   }
 
-  move(position, displacement) {
-    // Sweep the full footprint in short steps, even after a slow/hidden browser frame.
-    const steps = Math.max(1, Math.ceil(displacement.length() / .06));
-    const step = displacement.clone().divideScalar(steps), candidate = new THREE.Vector3();
+  move(position, displacement, opts = {}) {
+    const dist = Math.hypot(displacement.x, displacement.z);
+    const steps = Math.max(1, Math.ceil(dist / .05));
+    const sx = displacement.x / steps, sz = displacement.z / steps;
+    const candidate = new THREE.Vector3();
     for (let i = 0; i < steps; i++) {
-      candidate.copy(position).add(step);
-      if (this.isFree(candidate)) position.copy(candidate);
-      else {
-        candidate.copy(position); candidate.x += step.x;
-        if (this.isFree(candidate)) position.copy(candidate);
-        candidate.copy(position); candidate.z += step.z;
-        if (this.isFree(candidate)) position.copy(candidate);
+      const curY = this.yAt(position.x, position.z);
+      candidate.set(position.x + sx, 0, position.z + sz);
+      const ny = this.yAt(candidate.x, candidate.z);
+      if (this.isFree(candidate, PET_RADIUS, opts) && Math.abs(ny - curY) <= .24) {
+        position.x = candidate.x;
+        position.z = candidate.z;
+        position.y = ny;
+      } else {
+        candidate.set(position.x + sx, 0, position.z);
+        const nyX = this.yAt(candidate.x, candidate.z);
+        if (this.isFree(candidate, PET_RADIUS, opts) && Math.abs(nyX - curY) <= .24) {
+          position.x = candidate.x;
+          position.y = nyX;
+        }
+        candidate.set(position.x, 0, position.z + sz);
+        const nyZ = this.yAt(candidate.x, candidate.z);
+        if (this.isFree(candidate, PET_RADIUS, opts) && Math.abs(nyZ - curY) <= .24) {
+          position.z = candidate.z;
+          position.y = nyZ;
+        }
       }
     }
   }

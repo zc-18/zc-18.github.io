@@ -1,11 +1,24 @@
 import * as THREE from '../lib/pet/three.module.js';
 import { RoundedBoxGeometry } from '../lib/pet/RoundedBoxGeometry.js';
-import { mergeVertices } from '../lib/pet/BufferGeometryUtils.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const clamp = THREE.MathUtils.clamp;
+const smoothstep = THREE.MathUtils.smoothstep;
+const damp = THREE.MathUtils.damp;
 const power = (value, exponent) => Math.sign(value) * Math.abs(value) ** exponent;
-export const PET_SCALE = .66;
+
+// Reusable scratch vectors so animate() allocates zero objects per frame.
+const _hip = new THREE.Vector3();
+const _foot = new THREE.Vector3();
+const _delta = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _bend = new THREE.Vector3();
+const _knee = new THREE.Vector3();
+const _segDir = new THREE.Vector3();
+const _worldTmp = new THREE.Vector3();
+const _localTmp = new THREE.Vector3();
+
+export const PET_SCALE = .255;
 
 export class RobotCat {
   constructor() {
@@ -13,59 +26,132 @@ export class RobotCat {
     this.root.name = 'robot-cat';
     this.root.scale.setScalar(PET_SCALE);
     this.geometries = new Map();
+
     const grain = new THREE.TextureLoader().load('/img/pet-ceramic-roughness.webp');
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
     grain.repeat.set(4, 4);
+
     this.materials = {
-      // Pearl-white ceramic: a faint cool sheen and thin-film tint read as a finished toy shell.
-      shell: new THREE.MeshPhysicalMaterial({ color: 0xf7fafb, roughness: .30, roughnessMap: grain, metalness: .04, clearcoat: .72, clearcoatRoughness: .25, sheen: .35, sheenColor: 0xd9f1ff, sheenRoughness: .4, iridescence: .16, iridescenceIOR: 1.3 }),
-      blue: new THREE.MeshPhysicalMaterial({ color: 0x3699dc, metalness: .18, roughness: .25, clearcoat: 1, clearcoatRoughness: .16 }),
-      trim: new THREE.MeshPhysicalMaterial({ color: 0xb8d6e7, metalness: .65, roughness: .24, clearcoat: .8 }),
-      joint: new THREE.MeshStandardMaterial({ color: 0x335773, metalness: .55, roughness: .38 }),
-      pad: new THREE.MeshStandardMaterial({ color: 0x70b9df, roughness: .6 }),
-      light: new THREE.MeshStandardMaterial({ color: 0xc9f7ff, emissive: 0x37ceff, emissiveIntensity: 1.8, roughness: .22 }),
-      glass: new THREE.MeshPhysicalMaterial({ color: 0x02060a, metalness: 0, roughness: .22, clearcoat: .35, clearcoatRoughness: .28, envMapIntensity: .12 })
+      shell: new THREE.MeshPhysicalMaterial({
+        color: 0xc2cad2,
+        roughness: .42,
+        roughnessMap: grain,
+        metalness: .02,
+        clearcoat: .26,
+        clearcoatRoughness: .38,
+        sheen: .08,
+        sheenColor: 0xbcd4e6,
+        sheenRoughness: .55,
+        envMapIntensity: .22
+      }),
+      blue: new THREE.MeshPhysicalMaterial({
+        color: 0x3482ba,
+        metalness: .12,
+        roughness: .36,
+        clearcoat: .36,
+        clearcoatRoughness: .32,
+        envMapIntensity: .25
+      }),
+      trim: new THREE.MeshPhysicalMaterial({
+        color: 0x8ea9bc,
+        metalness: .48,
+        roughness: .36,
+        clearcoat: .24,
+        envMapIntensity: .30
+      }),
+      joint: new THREE.MeshStandardMaterial({
+        color: 0x2f5370,
+        metalness: .46,
+        roughness: .42,
+        envMapIntensity: .25
+      }),
+      seam: new THREE.MeshStandardMaterial({
+        color: 0x5c96bd,
+        metalness: .24,
+        roughness: .40,
+        envMapIntensity: .25
+      }),
+      pad: new THREE.MeshStandardMaterial({
+        color: 0x5ba0c4,
+        roughness: .56,
+        metalness: .04,
+        envMapIntensity: .2
+      }),
+      light: new THREE.MeshStandardMaterial({
+        color: 0x9ce2ef,
+        emissive: 0x2aa8d0,
+        emissiveIntensity: .52,
+        roughness: .24,
+        envMapIntensity: .2
+      }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: 0x02060c,
+        metalness: 0,
+        roughness: .44,
+        clearcoat: .06,
+        clearcoatRoughness: .46,
+        specularIntensity: .14,
+        envMapIntensity: .03
+      })
     };
+
+    // 1. Sculpted canine torso, neck bridge, snug angled collar & 3x3 LED pendant
     this.body = new THREE.Group();
+    this.body.position.set(0, .73, 0);
     this.root.add(this.body);
-    this.soft(this.body, [1.36, 1.10, 1.87], [0, 0, -.27], 'shell', .9);
-    this.cylinder(this.body, .49, .16, [0, .49, .35], 'blue');
-    this.torus(this.body, .477, .018, [0, .572, .35], 'trim', [Math.PI / 2, 0, 0]);
+
+    this.mesh(this.body, this.torsoGeometry(), [0, 0, 0], 'shell');
+    // Smooth neck column bridging chest to head base so no gap appears at any pitch
+    const neck = this.cylinder(this.body, .36, .35, [0, .485, .42], 'shell');
+    neck.rotation.x = .11;
+
+    // Machined tail-root socket collar on the croup
+    this.cylinder(this.body, .118, .055, [0, .06, -.855], 'trim').rotation.x = Math.PI / 2 - .24;
+    this.torus(this.body, .114, .014, [0, .06, -.868], 'seam', [.24, 0, 0]);
+
+    // Contoured collar hugging the chest-neck line (clearly visible below chin)
+    this.collar = new THREE.Group();
+    this.collar.position.set(0, .425, .42);
+    this.collar.rotation.x = .11;
+    this.body.add(this.collar);
+    this.cylinder(this.collar, .465, .145, [0, 0, 0], 'blue');
+    this.torus(this.collar, .458, .032, [0, -.048, 0], 'blue', [Math.PI / 2, 0, 0]);
+    this.torus(this.collar, .454, .016, [0, .068, 0], 'trim', [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 12; i++) {
-      const angle = i / 12 * Math.PI * 2;
-      const seam = this.box(this.body, [.014, .105, .023], [Math.sin(angle) * .49, .49, .35 + Math.cos(angle) * .49], 'joint', .005);
-      seam.rotation.y = angle;
-    }
-    this.torus(this.body, .067, .024, [0, .47, .88], 'blue');
-    this.box(this.body, [.052, .17, .05], [0, .335, .92], 'blue', .023);
-    this.pendant = new THREE.Group();
-    this.pendant.position.set(0, .13, .94);
-    this.pendant.rotation.x = -.08;
-    this.body.add(this.pendant);
-    this.box(this.pendant, [.36, .41, .10], [0, 0, 0], 'trim', .075);
-    this.box(this.pendant, [.33, .38, .105], [0, 0, .018], 'shell', .065);
-    this.box(this.pendant, [.245, .275, .025], [0, 0, .079], 'blue', .035);
-    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) {
-      this.box(this.pendant, [.047, .049, .012], [x * .068, y * .075, .098], 'light', .006);
-    }
-    for (let i = 0; i < 4; i++) this.box(this.body, [.29, .026, .035], [0, .19 - i * .075, -1.202], 'joint', .012);
-    // Flank panel seams and status lights break up the plain torso from the side.
-    for (const z of [.2, -.72]) {
-      const seam = this.torus(this.body, 1, .014, [0, 0, z], 'joint');
-      seam.scale.set(z > 0 ? .672 : .66, z > 0 ? .545 : .535, 1);
-    }
-    for (const side of [-1, 1]) {
-      this.box(this.body, [.035, .12, .44], [side * .672, .1, -.26], 'blue', .017);
-      for (let i = 0; i < 3; i++) this.box(this.body, [.04, .05, .07], [side * .686, .1, -.1 - i * .15], 'light', .02);
+      const a = i / 12 * Math.PI * 2;
+      const tick = this.box(this.collar, [.014, .096, .022], [Math.sin(a) * .472, -.004, Math.cos(a) * .472], 'joint', .005);
+      tick.rotation.y = a;
     }
 
+    // Collar clasp ring & 3x3 pixel-matrix tag (tucked cleanly beneath collar)
+    this.torus(this.body, .054, .020, [0, .36, .825], 'blue');
+    this.box(this.body, [.046, .115, .044], [0, .29, .846], 'blue', .02);
+    this.pendant = new THREE.Group();
+    this.pendant.position.set(0, .13, .865);
+    this.pendant.rotation.x = -.09;
+    this.body.add(this.pendant);
+    this.box(this.pendant, [.355, .15, .058], [0, -.01, -.005], 'blue', .028);
+    this.box(this.pendant, [.32, .34, .086], [0, 0, .012], 'shell', .068);
+    this.box(this.pendant, [.235, .25, .026], [0, 0, .052], 'blue', .036);
+    this.pendantDots = [];
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        this.pendantDots.push(
+          this.box(this.pendant, [.044, .046, .014], [x * .064, y * .066, .067], 'light', .007)
+        );
+      }
+    }
+
+    // 2. Sculpted closed-manifold helmet, curved obsidian visor, 3D lofted ears & springy antennas
     this.head = new THREE.Group();
-    this.head.position.set(0, 2, .10);
+    this.head.position.set(0, 1.81, .42);
     this.root.add(this.head);
-    // Continuous inflated surfaces keep the head and display rounded from every viewing angle.
+    this.mouthLocal = new THREE.Vector3(0, -.40, .74);
+
     this.housing();
-    this.displaySurface(1.73, 1.20, .625, .092, this.materials.trim);
-    this.displaySurface(1.68, 1.155, .65, .076, this.materials.glass);
+    this.displaySurface(1.45, .985, .465, .056, this.materials.trim);
+    this.displaySurface(1.41, .95, .480, .054, this.materials.glass);
+
     this.faceCanvas = document.createElement('canvas');
     this.faceCanvas.width = 768;
     this.faceCanvas.height = 512;
@@ -79,73 +165,171 @@ export class RobotCat {
       image.src = '/img/pet-face-' + mood + '.webp';
       this.faceImages[mood] = image;
     }
-    const screenMaterial = new THREE.MeshBasicMaterial({ map: this.faceTexture, transparent: true, depthWrite: false, toneMapped: false });
-    this.screen = this.displaySurface(1.585, 1.075, .676, .065, screenMaterial);
+    const screenMaterial = new THREE.MeshBasicMaterial({
+      color: 0xc4d4e2,
+      map: this.faceTexture,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false
+    });
+    this.screen = this.displaySurface(1.345, .895, .498, .050, screenMaterial);
     this.screen.name = 'curved-display';
-    this.box(this.head, [.52, .092, .37], [0, .708, -.04], 'blue', .044);
-    this.box(this.head, [.34, .028, .09], [0, .755, .077], 'joint', .014);
-    this.box(this.head, [.29, .024, .055], [0, .77, .077], 'light', .012);
-    this.soft(this.head, [.73, .48, .07], [0, -.05, -.687], 'blue', .65);
-    for (let i = 0; i < 4; i++) this.box(this.head, [.43, .025, .023], [0, .06 - i * .075, -.729], 'joint', .011);
+
+    // Forehead blue crown crest & glowing cyan brow bar
+    const crown = new THREE.Group();
+    crown.position.set(0, .635, .07);
+    crown.rotation.x = .12;
+    this.head.add(crown);
+    this.box(crown, [.48, .115, .38], [0, 0, 0], 'blue', .048);
+    this.box(crown, [.36, .036, .26], [0, .052, .01], 'trim', .016);
+    this.browLight = this.box(crown, [.26, .034, .055], [0, .036, .178], 'light', .015);
+
+    // Subtle rear head accent plate
+    this.soft(this.head, [.60, .38, .065], [0, -.03, -.505], 'blue', .68);
+    for (let i = 0; i < 3; i++) {
+      this.box(this.head, [.34, .022, .022], [0, .04 - i * .065, -.538], 'joint', .01);
+    }
+
     this.ears = [];
+    this.antennas = [];
+    this.earLights = [];
     for (const side of [-1, 1]) {
       this.ear(side);
+
+      // Snug multi-ringed temple ear-pods with forward cyan indicator pill
       const earcup = new THREE.Group();
-      earcup.position.set(side * .97, -.015, -.035);
+      earcup.position.set(side * .845, -.035, -.01);
       earcup.rotation.z = -side * Math.PI / 2;
       this.head.add(earcup);
-      this.cylinder(earcup, .36, .17, [0, 0, 0], 'trim');
-      this.cylinder(earcup, .345, .195, [0, .025, 0], 'blue');
-      this.torus(earcup, .309, .022, [0, .129, 0], 'shell', [Math.PI / 2, 0, 0]);
-      this.cylinder(earcup, .27, .056, [0, .136, 0], 'shell');
-      this.cylinder(earcup, .226, .065, [0, .155, 0], 'blue');
-      this.torus(earcup, .209, .009, [0, .191, 0], 'trim', [Math.PI / 2, 0, 0]);
-      this.box(this.head, [.05, .20, .067], [side * .982, -.01, .275], 'light', .025);
-      const antenna = new THREE.Group();
-      antenna.position.set(side * .23, .735, -.12);
-      antenna.rotation.z = -side * .19;
-      this.head.add(antenna);
-      this.cylinder(antenna, .026, .29, [0, .145, 0], 'joint');
-      for (let j = 0; j < 4; j++) this.cylinder(antenna, .035, .025, [0, .07 + j * .07, 0], 'trim');
-      this.sphere(antenna, .075, [0, .32, 0], 'blue');
-      this.sphere(antenna, .037, [-.012, .345, .047], 'light');
+      this.cylinder(earcup, .305, .11, [0, 0, 0], 'shell');
+      this.torus(earcup, .295, .022, [0, .042, 0], 'trim', [Math.PI / 2, 0, 0]);
+      this.cylinder(earcup, .282, .135, [0, .068, 0], 'blue');
+      this.torus(earcup, .235, .018, [0, .136, 0], 'shell', [Math.PI / 2, 0, 0]);
+      this.cylinder(earcup, .195, .052, [0, .148, 0], 'blue');
+      this.earLights.push(
+        this.box(this.head, [.046, .175, .062], [side * .898, -.035, .175], 'light', .022)
+      );
+
+      // Springy dual antennas behind crown crest
+      const antennaBase = new THREE.Group();
+      antennaBase.position.set(side * .185, .645, -.085);
+      antennaBase.rotation.set(-.08, 0, -side * .21);
+      this.head.add(antennaBase);
+      const antennaPivot = new THREE.Group();
+      antennaBase.add(antennaPivot);
+      this.cylinder(antennaPivot, .042, .036, [0, .012, 0], 'blue');
+      this.cylinder(antennaPivot, .022, .24, [0, .125, 0], 'joint');
+      for (let j = 0; j < 3; j++) {
+        this.cylinder(antennaPivot, .031, .022, [0, .065 + j * .062, 0], 'trim');
+      }
+      this.sphere(antennaPivot, .068, [0, .265, 0], 'blue');
+      this.sphere(antennaPivot, .034, [-side * .008, .286, .042], 'light');
+      this.antennas.push(antennaPivot);
     }
-    this.head.scale.set(.98, .96, 1);
     this.head.traverse(mesh => { if (mesh.isMesh) mesh.receiveShadow = false; });
 
+    // 3. Poised upright legs with glowing cyan shoulder rings, blue rear hock caps & 3-toed paws
     this.legs = [];
-    for (const side of [-1, 1]) for (const front of [-1, 1]) {
-      const leg = { side, front, x: side * (front === 1 ? .51 : .55), z: front === 1 ? .38 : -.78, phase: side === front ? 0 : Math.PI };
-      leg.hip = this.sphere(this.root, .19, [0, 0, 0], 'shell');
-      leg.hip.visible = front !== 1;
-      leg.upper = this.soft(this.root, [front === 1 ? .445 : .57, front === 1 ? .74 : .65, front === 1 ? .47 : .66], [0, 0, 0], 'shell', .92);
-      leg.knee = this.sphere(this.root, front === 1 ? .135 : .166, [0, 0, 0], front === 1 ? 'shell' : 'trim');
-      leg.lower = this.soft(this.root, [.38, .54, .42], [0, 0, 0], 'shell', .83);
-      leg.foot = new THREE.Group();
-      this.root.add(leg.foot);
-      this.soft(leg.foot, [.47, .28, .54], [0, .034, .055], 'shell', .88);
-      this.soft(leg.foot, [.405, .052, .46], [0, -.086, .048], 'pad', .7);
-      for (let i = -1; i <= 1; i++) this.soft(leg.foot, [.050, .115, .058], [i * .125, .005, .306], 'blue', .7);
-      this.sphere(leg.foot, .09, [0, -.117, .06], 'blue', [1, .14, 1.05]);
-      for (const x of [-.10, 0, .10]) this.sphere(leg.foot, .035, [x, -.115, .19], 'blue', [1, .2, 1]);
-      leg.foot.traverse(mesh => { if (mesh.isMesh) mesh.receiveShadow = false; });
-      this.legs.push(leg);
+    this.shoulderLights = [];
+    for (const side of [-1, 1]) {
+      for (const front of [-1, 1]) {
+        const isFront = front === 1;
+        const leg = {
+          side,
+          front,
+          x: side * (isFront ? .445 : .465),
+          z: isFront ? .46 : -.62,
+          phase: (side === front ? 0 : Math.PI) + (isFront ? 0 : .28),
+          planted: null,
+          swingStart: null,
+          swingProgress: 0
+        };
+
+        leg.hip = this.sphere(this.root, isFront ? .182 : .215, [0, 0, 0], 'shell');
+        leg.hip.visible = false;
+
+        leg.upper = new THREE.Group();
+        this.root.add(leg.upper);
+        this.mesh(
+          leg.upper,
+          this.limbGeometry(isFront ? .195 : .232, isFront ? .150 : .146, isFront ? .42 : .36),
+          [0, 0, 0],
+          'shell'
+        );
+        if (isFront) {
+          // Signature blue + glowing cyan circular shoulder pivot ring at upper shoulder
+          const badge = new THREE.Group();
+          badge.position.set(side * .176, .095, .01);
+          badge.rotation.z = -side * Math.PI / 2;
+          leg.upper.add(badge);
+          this.cylinder(badge, .112, .032, [0, 0, 0], 'blue');
+          const glowRing = this.torus(badge, .076, .016, [0, .017, 0], 'light', [Math.PI / 2, 0, 0]);
+          this.shoulderLights.push(glowRing);
+          this.cylinder(badge, .052, .036, [0, .004, 0], 'shell');
+        }
+
+        // Clean articulated mid-joint with cuff seam (and blue hock cap on rear legs)
+        leg.knee = new THREE.Group();
+        this.root.add(leg.knee);
+        this.sphere(leg.knee, isFront ? .142 : .148, [0, 0, 0], 'shell');
+        if (!isFront) {
+          const hock = new THREE.Group();
+          hock.position.set(side * .156, -.004, -.012);
+          hock.rotation.z = -side * Math.PI / 2;
+          leg.knee.add(hock);
+          this.cylinder(hock, .086, .036, [0, 0, 0], 'blue');
+          this.torus(hock, .084, .011, [0, .016, 0], 'trim', [Math.PI / 2, 0, 0]);
+        }
+
+        leg.lower = new THREE.Group();
+        this.root.add(leg.lower);
+        this.mesh(
+          leg.lower,
+          this.limbGeometry(isFront ? .150 : .148, isFront ? .170 : .162, isFront ? .39 : .33),
+          [0, 0, 0],
+          'shell'
+        );
+        this.torus(leg.lower, isFront ? .153 : .149, .012, [0, isFront ? .145 : .115, 0], 'seam', [Math.PI / 2, 0, 0]);
+
+        // Plump rounded paw with 3 sky-blue vertical toe caps and flush sole pad (minY = -0.132)
+        leg.foot = new THREE.Group();
+        this.root.add(leg.foot);
+        this.torus(leg.foot, .156, .013, [0, .095, .008], 'seam', [Math.PI / 2, 0, 0]);
+        this.soft(leg.foot, [.40, .245, .45], [0, .012, .042], 'shell', .82);
+        this.soft(leg.foot, [.345, .054, .38], [0, -.104, .038], 'pad', .74);
+        for (let i = -1; i <= 1; i++) {
+          const toe = this.soft(leg.foot, [.054, .118, .064], [i * .102, -.026, .242], 'blue', .72);
+          toe.rotation.x = -.16;
+        }
+        this.sphere(leg.foot, .078, [0, -.121, .042], 'blue', [1, .12, 1.04]);
+        for (const x of [-.088, 0, .088]) {
+          this.sphere(leg.foot, .031, [x, -.121, .155], 'blue', [1, .16, 1]);
+        }
+        leg.foot.traverse(mesh => { if (mesh.isMesh) mesh.receiveShadow = false; });
+        this.legs.push(leg);
+      }
     }
 
+    // 4. Perky 7-segment S-curve blue tail with pearl-white teardrop tip (compact footprint)
     this.tail = [];
     let parent = this.body;
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       const pivot = new THREE.Group();
-      pivot.position.set(0, i ? 0 : -.10, i ? -.215 : -1.14);
+      pivot.position.set(0, i ? 0 : .06, i ? -.128 : -.86);
       parent.add(pivot);
-      const radius = .106 - i * .006;
+      const radius = .096 - i * .007;
       this.sphere(pivot, radius * .94, [0, 0, 0], 'blue');
-      this.soft(pivot, [radius * 2.05, radius * 2.05, .245], [0, 0, -.105], 'blue', .72);
-      this.torus(pivot, radius * .91, .01, [0, 0, -.195], 'trim');
+      this.soft(pivot, [radius * 2.02, radius * 2.02, .158], [0, 0, -.066], 'blue', .74);
+      this.torus(pivot, radius * .92, .009, [0, 0, -.118], 'trim');
       this.tail.push(pivot);
       parent = pivot;
     }
-    this.soft(parent, [.22, .22, .36], [0, 0, -.26], 'shell', 1);
+    const tipPivot = new THREE.Group();
+    tipPivot.position.set(0, 0, -.124);
+    parent.add(tipPivot);
+    this.mesh(tipPivot, this.tailTipGeometry(), [0, 0, -.102], 'shell');
+    this.tail.push(tipPivot);
+
     this.phase = 0;
     this.tailPhase = 0;
     this.lastFace = '';
@@ -170,78 +354,211 @@ export class RobotCat {
     return this.mesh(parent, this.geometry('b' + size + radius, () => new RoundedBoxGeometry(...size, 4, radius)), position, material);
   }
 
-  soft(parent, size, position, material, exponent = .7) {
+  soft(parent, size, position, material, exponent = .72) {
     const geometry = this.geometry('soft' + size + exponent, () => {
-      const large = size[0] > 1.5;
-      const geometry = new THREE.SphereGeometry(1, large ? 64 : 32, large ? 40 : 24);
-      const vertices = geometry.attributes.position;
-      for (let i = 0; i < vertices.count; i++) vertices.setXYZ(i,
-        power(vertices.getX(i), exponent) * size[0] / 2,
-        power(vertices.getY(i), exponent) * size[1] / 2,
-        power(vertices.getZ(i), exponent) * size[2] / 2);
-      geometry.computeVertexNormals();
-      return geometry;
+      const large = size[0] > 1.2;
+      const geo = new THREE.SphereGeometry(1, large ? 56 : 28, large ? 36 : 20);
+      const vertices = geo.attributes.position;
+      for (let i = 0; i < vertices.count; i++) {
+        vertices.setXYZ(
+          i,
+          power(vertices.getX(i), exponent) * size[0] / 2,
+          power(vertices.getY(i), exponent) * size[1] / 2,
+          power(vertices.getZ(i), exponent) * size[2] / 2
+        );
+      }
+      geo.computeVertexNormals();
+      return geo;
     });
     return this.mesh(parent, geometry, position, material);
   }
 
   sphere(parent, radius, position, material, scale) {
-    const mesh = this.mesh(parent, this.geometry('s' + radius, () => new THREE.SphereGeometry(radius, 32, 24)), position, material);
+    const mesh = this.mesh(parent, this.geometry('s' + radius, () => new THREE.SphereGeometry(radius, 28, 20)), position, material);
     if (scale) mesh.scale.set(...scale);
     return mesh;
   }
 
   cylinder(parent, radius, height, position, material) {
-    return this.mesh(parent, this.geometry('c' + radius + height, () => new THREE.CylinderGeometry(radius, radius, height, 64)), position, material);
+    return this.mesh(parent, this.geometry('c' + radius + height, () => new THREE.CylinderGeometry(radius, radius, height, 48)), position, material);
   }
 
   torus(parent, radius, tube, position, material, rotation) {
-    const mesh = this.mesh(parent, this.geometry('t' + radius + tube, () => new THREE.TorusGeometry(radius, tube, 10, 64)), position, material);
+    const mesh = this.mesh(parent, this.geometry('t' + radius + tube, () => new THREE.TorusGeometry(radius, tube, 10, 48)), position, material);
     if (rotation) mesh.rotation.set(...rotation);
     return mesh;
+  }
+
+  limbGeometry(topR, botR, length) {
+    return this.geometry(`limb_${topR}_${botR}_${length}`, () => {
+      const rings = 18, segments = 32;
+      const half = length * .5;
+      const vertices = [0, -half - botR * .38, 0], indices = [];
+      for (let ring = 1; ring < rings; ring++) {
+        const t = ring / rings;
+        const y = THREE.MathUtils.lerp(-half - botR * .34, half + topR * .34, t);
+        const cap = Math.sin(t * Math.PI) ** .28;
+        const bulge = 1 + .07 * Math.sin(t * Math.PI);
+        const r = THREE.MathUtils.lerp(botR, topR, t) * cap * bulge;
+        for (let i = 0; i < segments; i++) {
+          const a = i / segments * Math.PI * 2;
+          vertices.push(Math.cos(a) * r, y, Math.sin(a) * r * 1.04);
+          const idx = 1 + (ring - 1) * segments + i;
+          const next = 1 + (ring - 1) * segments + (i + 1) % segments;
+          if (ring === 1) indices.push(0, idx, next);
+          else indices.push(idx - segments, idx, next, idx - segments, next, next - segments);
+        }
+      }
+      const end = vertices.length / 3;
+      const start = 1 + (rings - 2) * segments;
+      vertices.push(0, half + topR * .38, 0);
+      for (let i = 0; i < segments; i++) {
+        indices.push(start + i, end, start + (i + 1) % segments);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    });
+  }
+
+  torsoGeometry() {
+    return this.geometry('canine_torso', () => {
+      const rings = 44, segments = 48;
+      const zMin = -.94, zMax = .82;
+      const vertices = [0, -.03, zMin], indices = [];
+      for (let ring = 1; ring < rings; ring++) {
+        const t = ring / rings;
+        const z = THREE.MathUtils.lerp(zMin, zMax, t);
+        const cap = Math.sin(t * Math.PI) ** .44;
+        const croup = Math.exp(-(((t - .20) / .16) ** 2));
+        const waist = Math.exp(-(((t - .45) / .17) ** 2));
+        const chest = smoothstep(t, .50, .84);
+        const rx = (.465 + .032 * croup - .046 * waist + .082 * chest) * cap;
+        const ry = (.420 + .028 * croup - .042 * waist + .078 * chest) * cap;
+        const cy = -.015 + .028 * waist + .095 * smoothstep(t, .48, .90) - .015 * (1 - smoothstep(t, .04, .22));
+        for (let i = 0; i < segments; i++) {
+          const a = i / segments * Math.PI * 2;
+          const x = power(Math.cos(a), .86) * rx;
+          const y = power(Math.sin(a), .86) * ry + cy;
+          vertices.push(x, y, z);
+          const idx = 1 + (ring - 1) * segments + i;
+          const next = 1 + (ring - 1) * segments + (i + 1) % segments;
+          if (ring === 1) indices.push(0, next, idx);
+          else indices.push(idx - segments, next - segments, idx, idx, next - segments, next);
+        }
+      }
+      const end = vertices.length / 3;
+      const start = 1 + (rings - 2) * segments;
+      vertices.push(0, .08, zMax);
+      for (let i = 0; i < segments; i++) {
+        indices.push(start + i, start + (i + 1) % segments, end);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    });
+  }
+
+  tailTipGeometry() {
+    return this.geometry('tail_tip', () => {
+      const rings = 20, segments = 28;
+      const vertices = [0, 0, .125], indices = [];
+      for (let ring = 1; ring < rings; ring++) {
+        const t = ring / rings;
+        const z = THREE.MathUtils.lerp(.125, -.155, t);
+        const r = .108 * Math.sin(t * Math.PI) ** .62 * (1.16 - .38 * t);
+        for (let i = 0; i < segments; i++) {
+          const a = i / segments * Math.PI * 2;
+          vertices.push(Math.cos(a) * r, Math.sin(a) * r, z);
+          const idx = 1 + (ring - 1) * segments + i;
+          const next = 1 + (ring - 1) * segments + (i + 1) % segments;
+          if (ring === 1) indices.push(0, idx, next);
+          else indices.push(idx - segments, idx, next, idx - segments, next, next - segments);
+        }
+      }
+      const end = vertices.length / 3;
+      const start = 1 + (rings - 2) * segments;
+      vertices.push(0, 0, -.155);
+      for (let i = 0; i < segments; i++) {
+        indices.push(start + i, end, start + (i + 1) % segments);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    });
   }
 
   displaySurface(width, height, depth, bulge, material) {
     const vertices = [0, 0, depth + bulge], uvs = [.5, .5], indices = [];
     const segments = 96, rings = 18;
-    for (let ring = 1; ring <= rings; ring++) for (let i = 0; i < segments; i++) {
-      const angle = i / segments * Math.PI * 2, r = ring / rings;
-      const x = power(Math.cos(angle), .52) * r, y = power(Math.sin(angle), .52) * r;
-      vertices.push(x * width / 2, y * height / 2, depth + bulge * (1 - r * r));
-      uvs.push(x / 2 + .5, y / 2 + .5);
-      const current = 1 + (ring - 1) * segments + i, next = 1 + (ring - 1) * segments + (i + 1) % segments;
-      if (ring === 1) indices.push(0, current, next);
-      else indices.push(current - segments, current, next, current - segments, next, next - segments);
+    for (let ring = 1; ring <= rings; ring++) {
+      for (let i = 0; i < segments; i++) {
+        const angle = i / segments * Math.PI * 2, r = ring / rings;
+        const cheek = 1 - .045 * Math.sin(angle) * r;
+        const x = power(Math.cos(angle), .58) * r * cheek;
+        const y = power(Math.sin(angle), .58) * r;
+        vertices.push(x * width / 2, y * height / 2, depth + bulge * (1 - r * r));
+        uvs.push(power(Math.cos(angle), .58) * r / 2 + .5, y / 2 + .5);
+        const current = 1 + (ring - 1) * segments + i;
+        const next = 1 + (ring - 1) * segments + (i + 1) % segments;
+        if (ring === 1) indices.push(0, current, next);
+        else indices.push(current - segments, current, next, current - segments, next, next - segments);
+      }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    const mesh = this.mesh(this.head, geometry, [0, -.01, 0], material);
+    const mesh = this.mesh(this.head, geometry, [0, -.015, 0], material);
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     return mesh;
   }
 
   housing() {
-    // One closed surface runs from the rear shell through the bezel to the screen bed.
-    // A separate open bezel left visible gaps where its contour missed the old shell.
-    const profiles = [[0, 0, -.675], [.9, .68, -.667], [1.5, 1.12, -.61], [1.83, 1.35, -.46], [1.945, 1.43, -.20], [1.96, 1.445, .16], [1.98, 1.46, .44], [1.955, 1.43, .565], [1.88, 1.35, .642], [1.76, 1.235, .682], [1.705, 1.18, .66], [1.66, 1.135, .615], [0, 0, .59]];
+    // Watertight closed-manifold pebble helmet: organic domed rear, full cheeks, smooth rolled front bezel.
+    const profiles = [
+      [0, 0, -.505],
+      [.78, .58, -.495],
+      [1.34, .98, -.43],
+      [1.64, 1.18, -.28],
+      [1.76, 1.26, -.06],
+      [1.78, 1.28, .18],
+      [1.77, 1.27, .36],
+      [1.72, 1.23, .475],
+      [1.62, 1.15, .532],
+      [1.50, 1.03, .538],
+      [1.43, .97, .498],
+      [1.38, .93, .455],
+      [0, 0, .44]
+    ];
     const curve = new THREE.CatmullRomCurve3(profiles.map(p => new THREE.Vector3(...p)));
-    const rings = curve.getPoints(80).slice(1, -1), segments = 96;
-    const vertices = [0, -.01, -.675], indices = [];
+    const rings = curve.getPoints(76).slice(1, -1), segments = 96;
+    const vertices = [0, -.015, -.505], indices = [];
     rings.forEach((profile, ring) => {
       for (let i = 0; i < segments; i++) {
         const angle = i / segments * Math.PI * 2;
-        vertices.push(power(Math.cos(angle), .52) * profile.x / 2, power(Math.sin(angle), .52) * profile.y / 2 - .01, profile.z);
-        const a = 1 + ring * segments + i, next = 1 + ring * segments + (i + 1) % segments;
+        const cheek = 1 - .05 * Math.sin(angle);
+        vertices.push(
+          power(Math.cos(angle), .58) * (profile.x / 2) * cheek,
+          power(Math.sin(angle), .58) * (profile.y / 2) - .015,
+          profile.z
+        );
+        const a = 1 + ring * segments + i;
+        const next = 1 + ring * segments + (i + 1) % segments;
         if (!ring) indices.push(0, next, a);
         else indices.push(a - segments, next - segments, a, a, next - segments, next);
       }
     });
     const end = vertices.length / 3, start = 1 + (rings.length - 1) * segments;
-    vertices.push(0, -.01, .59);
+    vertices.push(0, -.015, .44);
     for (let i = 0; i < segments; i++) indices.push(start + i, start + (i + 1) % segments, end);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
@@ -253,179 +570,506 @@ export class RobotCat {
     this.shell.name = 'closed-head-shell';
   }
 
+  earShellGeometry(inner = false) {
+    return this.geometry(inner ? 'ear_inner' : 'ear_outer', () => {
+      const rings = 26, segments = 48;
+      const h = inner ? .42 : .58;
+      const baseW = inner ? .185 : .28;
+      const baseD = inner ? .048 : .138;
+      const vertices = [0, -.06, inner ? .02 : -.01], indices = [];
+      for (let ring = 1; ring < rings; ring++) {
+        const v = ring / rings;
+        const y = THREE.MathUtils.lerp(-.05, h, v);
+        const env = Math.sin(Math.acos(clamp(v * 1.12 - .12, -1, 1)));
+        const taper = (1 - .42 * v) * env;
+        const rx = baseW * taper + (inner ? .012 : .022) * (1 - v);
+        const rz = baseD * taper + .012 * (1 - v);
+        const skewX = .045 * Math.sin(v * Math.PI * .85);
+        const curlZ = .038 * (v ** 1.45);
+        for (let i = 0; i < segments; i++) {
+          const a = i / segments * Math.PI * 2;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const x = power(ca, .82) * rx + skewX;
+          let z;
+          if (inner) {
+            z = sa * rz * (sa > 0 ? .55 : .85) + curlZ;
+          } else {
+            const pocket = sa > 0 ? -.024 * Math.sin(v * Math.PI) * (1 - Math.abs(ca)) : 0;
+            z = sa * rz * (sa > 0 ? .52 : 1.18) + pocket + curlZ;
+          }
+          vertices.push(x, y, z);
+          const idx = 1 + (ring - 1) * segments + i;
+          const next = 1 + (ring - 1) * segments + (i + 1) % segments;
+          if (ring === 1) indices.push(0, idx, next);
+          else indices.push(idx - segments, idx, next, idx - segments, next, next - segments);
+        }
+      }
+      const end = vertices.length / 3;
+      const start = 1 + (rings - 2) * segments;
+      vertices.push(.032, h + .018, .038);
+      for (let i = 0; i < segments; i++) {
+        indices.push(start + i, end, start + (i + 1) % segments);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    });
+  }
+
   ear(side) {
-    const shape = new THREE.Shape();
-    shape.moveTo(-.29, -.05);
-    shape.bezierCurveTo(-.23, .14, .13, .57, .23, .61);
-    shape.bezierCurveTo(.34, .65, .30, .04, .27, -.09);
-    shape.quadraticCurveTo(.07, -.18, -.29, -.05);
-    const extruded = new THREE.ExtrudeGeometry(shape, { depth: .19, bevelEnabled: true, bevelSegments: 8, steps: 1, bevelSize: .06, bevelThickness: .055, curveSegments: 24 });
-    extruded.deleteAttribute('normal');
-    const geometry = mergeVertices(extruded);
-    geometry.computeVertexNormals();
     const pivot = new THREE.Group();
-    pivot.position.set(side * .65, .61, -.015);
-    pivot.scale.set(side * .94, .9, 1);
+    pivot.position.set(side * .55, .49, -.02);
+    pivot.rotation.set(.05, side * .10, -side * .25);
     this.head.add(pivot);
-    this.mesh(pivot, geometry, [0, 0, -.14], 'blue');
-    const gasket = this.mesh(pivot, geometry, [.015, .027, .07], 'joint');
-    gasket.scale.set(.71, .73, .25);
-    const insert = this.mesh(pivot, geometry, [.017, .038, .093], 'shell');
-    insert.scale.set(.64, .66, .24);
+
+    const holder = new THREE.Group();
+    holder.scale.x = side;
+    pivot.add(holder);
+
+    this.mesh(holder, this.earShellGeometry(false), [0, 0, 0], 'blue');
+    const rim = this.mesh(holder, this.earShellGeometry(true), [.006, .012, .034], 'seam');
+    rim.scale.set(1.06, 1.04, .75);
+    this.mesh(holder, this.earShellGeometry(true), [.008, .018, .046], 'shell');
+
     this.ears.push(pivot);
   }
 
   drawFace(mood, blink) {
-    const key = mood + blink;
-    if (key === this.lastFace) return;
-    this.lastFace = key;
+    const activeMood = blink ? 'sleep' : mood;
+    if (activeMood === this.lastFace) return;
+    this.lastFace = activeMood;
     const ctx = this.faceCanvas.getContext('2d');
     ctx.clearRect(0, 0, 768, 512);
-    const reference = this.faceImages[blink ? 'sleep' : mood === 'chase' ? 'idle' : mood];
+
+    const refMood = activeMood === 'idle' || activeMood === 'sleep' || activeMood === 'happy' ? activeMood : null;
+    const reference = refMood ? this.faceImages[refMood] : null;
     if (reference?.complete && reference.naturalWidth) {
       ctx.drawImage(reference, 0, 0, 768, 512);
       this.faceTexture.needsUpdate = true;
       return;
     }
+
     const patterns = {
-      idle: ['000111000', '001111100', '011000110', '110000011', '110000011', '110000011', '110000011', '110000011', '110000011'],
-      happy: ['000000000', '000111000', '001111100', '011000110', '110000011', '110000011', '000000000', '000000000', '000000000'],
-      sleep: ['000000000', '000000000', '000000000', '000000000', '110000011', '011111110', '000111000', '000000000', '000000000'],
-      chase: ['001111100', '011111110', '111000111', '110000011', '110000011', '110000011', '111000111', '011111110', '001111100']
+      idle: [
+        '000111000',
+        '001111100',
+        '011000110',
+        '110000011',
+        '110000011',
+        '110000011',
+        '110000011',
+        '110000011',
+        '011000110'
+      ],
+      happy: [
+        '000111000',
+        '001111100',
+        '011000110',
+        '110000011',
+        '110000011',
+        '110000011',
+        '000000000',
+        '000000000',
+        '000000000'
+      ],
+      sleep: [
+        '000000000',
+        '000000000',
+        '000000000',
+        '110000011',
+        '011000110',
+        '001111100',
+        '000111000',
+        '000000000',
+        '000000000'
+      ],
+      chase: [
+        '001111100',
+        '011111110',
+        '111010111',
+        '110111011',
+        '110010011',
+        '110000011',
+        '111000111',
+        '011111110',
+        '001111100'
+      ],
+      love: [
+        '011000110',
+        '111101111',
+        '111111111',
+        '111111111',
+        '011111110',
+        '001111100',
+        '000111000',
+        '000010000',
+        '000000000'
+      ],
+      squint: [
+        '110000000',
+        '011100000',
+        '000111000',
+        '000001110',
+        '000111000',
+        '011100000',
+        '110000000',
+        '000000000',
+        '000000000'
+      ],
+      squintR: [
+        '000000011',
+        '000001110',
+        '000111000',
+        '011100000',
+        '000111000',
+        '000001110',
+        '000000011',
+        '000000000',
+        '000000000'
+      ]
     };
-    const draw = (pattern, left, top, size = 12) => {
-      ctx.fillStyle = '#87eaff';
-      ctx.shadowColor = '#1bcaff';
-      ctx.shadowBlur = 13;
+
+    const drawGrid = (pattern, left, top, size = 14, core = '#ccfbff', glow = '#27d0ff') => {
+      ctx.fillStyle = '#7be8ff';
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 14;
       pattern.forEach((row, y) => [...row].forEach((v, x) => {
-        if (v === '1') ctx.fillRect(left + x * size, top + y * size, size - 1.8, size - 1.8);
+        if (v === '1') ctx.fillRect(left + x * size, top + y * size, size - 2.2, size - 2.2);
       }));
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#c5f8ff';
+      ctx.fillStyle = core;
       pattern.forEach((row, y) => [...row].forEach((v, x) => {
-        if (v === '1') ctx.fillRect(left + x * size + 1, top + y * size + 1, size - 3.8, 2);
+        if (v === '1') ctx.fillRect(left + x * size + 1.4, top + y * size + 1.4, size - 5, size - 5);
       }));
     };
-    const eyes = patterns[blink ? 'sleep' : mood] || patterns.idle;
-    draw(eyes, 145, 154, 14);
-    draw(eyes, 497, 154, 14);
-    draw(['01110', '11111', '01110'], 356, 301, 11);
-    draw(['10000100001', '11000100011', '01101101110', '00111011100'], 323, 337, 11);
-    draw(['01110', '11111', '11111', '01110'], 136, 322, 11);
-    draw(['01110', '11111', '11111', '01110'], 579, 322, 11);
+
+    if (activeMood === 'shakeOff') {
+      drawGrid(patterns.squint, 152, 152, 14);
+      drawGrid(patterns.squintR, 490, 152, 14);
+    } else {
+      const eyes = patterns[activeMood] || patterns.idle;
+      const isLove = activeMood === 'love';
+      drawGrid(eyes, 150, 148, 14, isLove ? '#ffdff0' : '#ccfbff', isLove ? '#ff6fb5' : '#27d0ff');
+      drawGrid(eyes, 492, 148, 14, isLove ? '#ffdff0' : '#ccfbff', isLove ? '#ff6fb5' : '#27d0ff');
+    }
+
+    // Cute pixel nose, cat/puppy 'w' smile, and cheek blushes
+    drawGrid(['01110', '11111', '00100'], 356, 296, 11);
+    drawGrid(['10000100001', '11000100011', '01101101110', '00111011100'], 323, 330, 11);
+    drawGrid(['01110', '11111', '11111', '01110'], 134, 318, 11, '#aeefff', '#37c8ff');
+    drawGrid(['01110', '11111', '11111', '01110'], 579, 318, 11, '#aeefff', '#37c8ff');
     this.faceTexture.needsUpdate = true;
   }
 
   segment(mesh, a, b) {
     mesh.position.copy(a).add(b).multiplyScalar(.5);
-    mesh.quaternion.setFromUnitVectors(Y, new THREE.Vector3().subVectors(b, a).normalize());
+    _segDir.subVectors(b, a).normalize();
+    mesh.quaternion.setFromUnitVectors(Y, _segDir);
   }
 
   resetMotion(resetPose = false) {
     this.walkBlend = 0;
     this.turnLean = 0;
-    this.legs.forEach(leg => { leg.planted = leg.swingStart = null; });
+    for (const leg of this.legs) {
+      leg.planted = null;
+      leg.swingStart = null;
+    }
     if (resetPose) {
-      for (const key of ['sleepBlend', 'happyBlend', 'pickupBlend', 'sniffBlend', 'watchBlend', 'danceBlend', 'crouchBlend', 'jumpBlend', 'stretchBlend']) this[key] = 0;
+      for (const key of [
+        'gaitSpeed', 'sleepBlend', 'happyBlend', 'pickupBlend', 'sniffBlend', 'watchBlend',
+        'danceBlend', 'crouchBlend', 'landBlend', 'jumpBlend', 'stretchBlend', 'shakeBlend',
+        'wishBlend', 'pushDoorBlend', 'fallBlend', 'slopePitch',
+        'sitBlend', 'sipBlend', 'typeBlend', 'peekBlend', 'warmBlend', 'bowBlend', 'splashJumpBlend'
+      ]) {
+        this[key] = 0;
+      }
       this.previousPosition = null;
     }
   }
 
-  animate(time, speed, action, elapsed, reduced, groundHeight = () => 0, turnSpeed = 0) {
+  animate(time, speed, action, elapsed, reduced, groundHeight = () => 0, turnSpeed = 0, climbRate = 0, jumpProgress = 0) {
     if (this.previousPosition && this.previousPosition.distanceTo(this.root.position) > .7) this.resetMotion();
     if (!this.previousPosition) this.previousPosition = this.root.position.clone();
     else this.previousPosition.copy(this.root.position);
+
     const sleeping = action === 'sleep';
-    const happy = ['pet', 'celebrate', 'dance', 'paw', 'shake'].includes(action);
-    const motion = reduced ? 0 : Math.hypot(speed / PET_SCALE, turnSpeed * .26);
-    const gait = Math.min(motion, 1.6);
-    this.walkBlend = THREE.MathUtils.damp(this.walkBlend || 0, THREE.MathUtils.smoothstep(motion, 0, .45), 8, elapsed);
-    this.sleepBlend = THREE.MathUtils.damp(this.sleepBlend || 0, sleeping ? 1 : 0, sleeping ? 1.8 : 4, elapsed);
-    this.happyBlend = THREE.MathUtils.damp(this.happyBlend || 0, happy && !reduced ? 1 : 0, 5, elapsed);
-    this.pickupBlend = THREE.MathUtils.damp(this.pickupBlend || 0, action === 'retrieve' ? 1 : 0, 6, elapsed);
-    this.sniffBlend = THREE.MathUtils.damp(this.sniffBlend || 0, ['sniff', 'drink'].includes(action) ? 1 : 0, 4, elapsed);
-    this.watchBlend = THREE.MathUtils.damp(this.watchBlend || 0, action === 'watch' ? 1 : 0, 4, elapsed);
-    this.danceBlend = THREE.MathUtils.damp(this.danceBlend || 0, action === 'dance' && !reduced ? 1 : 0, 4, elapsed);
-    this.crouchBlend = THREE.MathUtils.damp(this.crouchBlend || 0, ['crouch', 'land'].includes(action) ? 1 : 0, 14, elapsed);
-    this.jumpBlend = THREE.MathUtils.damp(this.jumpBlend || 0, action === 'jump' ? 1 : 0, 12, elapsed);
-    this.stretchBlend = THREE.MathUtils.damp(this.stretchBlend || 0, action === 'stretch' ? 1 : 0, 3, elapsed);
-    const crouch = this.crouchBlend * (1 - this.sleepBlend);
-    this.turnLean = THREE.MathUtils.damp(this.turnLean || 0, reduced ? 0 : clamp(turnSpeed * speed * -.025, -.07, .07), 5, elapsed);
-    // Let the last step settle as speed drops, instead of freezing a raised paw.
-    this.phase += Math.max(motion, this.walkBlend * .24) * elapsed * Math.PI / .36;
-    const bob = gait * .018 * Math.cos(this.phase * 2);
-    const breathe = reduced ? 0 : Math.sin(time * (2 - this.sleepBlend * .65)) * (.009 + this.sleepBlend * .005);
-    this.body.position.y = .76 + this.walkBlend * .12 + bob + breathe - this.sleepBlend * .13 - crouch * .12;
-    this.body.rotation.z = gait * .018 * Math.sin(this.phase) + this.turnLean + this.danceBlend * Math.sin(time * 4) * .055;
-    this.body.rotation.x = this.stretchBlend * .05;
-    this.pendant.rotation.z = reduced ? 0 : Math.sin(time * 2.6) * .055 + gait * Math.sin(this.phase) * .08;
-    this.head.position.y = 2.02 + this.walkBlend * .12 + bob + breathe - this.sleepBlend * .23 - this.pickupBlend * .15 - this.sniffBlend * .08 - crouch * .12;
-    this.head.position.z = .45 + this.sniffBlend * .10;
-    this.head.rotation.x = this.sleepBlend * .19 + this.pickupBlend * .13 + this.happyBlend * Math.sin(time * 7) * .04 - .025 + this.sniffBlend * (.18 + (reduced ? 0 : Math.sin(time * 5) * .025)) - this.watchBlend * .18 + this.stretchBlend * .12;
-    this.head.rotation.z = this.happyBlend * Math.sin(time * 4) * .075 + (reduced ? 0 : Math.sin(time * .7) * .023 * (1 - this.sleepBlend));
-    this.head.rotation.y = reduced ? 0 : Math.sin(time * .55) * (.10 + this.watchBlend * .13) * (1 - this.walkBlend) * (1 - this.sleepBlend);
-    this.ears.forEach((ear, i) => { ear.rotation.z = reduced ? 0 : this.happyBlend * Math.sin(time * 7 + i) * .045; });
-    this.root.updateWorldMatrix(true, false);
-    for (const leg of this.legs) {
-      const cycle = ((this.phase + leg.phase) / (Math.PI * 2)) % 1;
-      const swing = cycle < .5, progress = swing ? cycle * 2 : (cycle - .5) * 2;
-      const smooth = progress * progress * (3 - 2 * progress);
-      const lift = swing ? Math.sin(progress * Math.PI) ** 2 * .17 * this.walkBlend : 0;
-      const stride = (swing ? -.18 + .36 * smooth : .18 - .36 * smooth) * this.walkBlend;
-      const wave = leg.front === 1 && leg.side === -1 ? this.happyBlend * (1 - this.walkBlend) : 0;
-      const hipHeight = leg.front === 1 ? 1.02 : .65;
-      const hip = new THREE.Vector3(leg.x, hipHeight + this.walkBlend * (leg.front === 1 ? .04 : .12) + bob - this.sleepBlend * .1 - crouch * .10 - this.stretchBlend * (leg.front === 1 ? .07 : -.015), leg.z);
-      const foot = new THREE.Vector3(leg.x - wave * .10, .137 + lift + this.jumpBlend * .17 + wave * (.30 + Math.sin(time * 8) * .035), leg.z + stride + (leg.front === 1 ? .41 + this.stretchBlend * .10 : .09) + wave * .14 - this.jumpBlend * leg.front * .06);
-      foot.y += groundHeight(foot.x, foot.z);
-      // Swing departs from the actual previous contact, even if a command changes
-      // midway through a step. Stance stays anchored in world space without damping.
-      if (this.walkBlend > .65 && !reduced && !wave) {
-        if (swing) {
-          if (!leg.swingStart) {
-            leg.swingStart = this.root.localToWorld(leg.foot.position.clone());
-            leg.swingProgress = progress;
-          }
-          const start = this.root.worldToLocal(leg.swingStart.clone());
-          const u = clamp((progress - leg.swingProgress) / Math.max(.001, 1 - leg.swingProgress), 0, 1);
-          const ease = u * u * (3 - 2 * u);
-          foot.x = THREE.MathUtils.lerp(start.x, leg.x, ease);
-          foot.z = THREE.MathUtils.lerp(start.z, leg.z + (leg.front === 1 ? .41 : .09) + .18 * this.walkBlend, ease);
-          leg.planted = null;
-        } else {
-          if (!leg.planted) leg.planted = this.root.localToWorld(leg.foot.position.clone());
-          const planted = this.root.worldToLocal(leg.planted.clone());
-          foot.x = clamp(planted.x, leg.x - .20, leg.x + .20);
-          foot.z = clamp(planted.z, leg.z - .22, leg.z + (leg.front === 1 ? .65 : .33));
-          leg.swingStart = null;
-        }
-      } else {
-        leg.planted = leg.swingStart = null;
-        if (elapsed > 0) foot.lerpVectors(leg.foot.position, foot, 1 - Math.exp(-elapsed * 26));
-      }
-      foot.x = clamp(foot.x, leg.x - .24, leg.x + .24);
-      foot.z = clamp(foot.z, leg.z - .24, leg.z + (leg.front === 1 ? .68 : .34));
-      // A waving paw rotates before its vertical blend fully catches up. Keep
-      // the heel above the support throughout that transition as well.
-      foot.y = Math.max(foot.y, .137 + groundHeight(foot.x, foot.z) + wave * .15);
-      const delta = foot.clone().sub(hip);
-      const lengthA = leg.front === 1 ? .59 : .40, lengthB = leg.front === 1 ? .56 : .39;
-      const distance = clamp(delta.length(), .08, lengthA + lengthB - .001), direction = delta.normalize();
-      const along = (lengthA * lengthA - lengthB * lengthB + distance * distance) / (2 * distance);
-      const height = Math.sqrt(Math.max(0, lengthA * lengthA - along * along));
-      const bend = new THREE.Vector3(0, direction.z, -direction.y).normalize().multiplyScalar(leg.front === 1 ? -1 : 1);
-      const knee = hip.clone().addScaledVector(direction, along).addScaledVector(bend, height);
-      leg.hip.position.copy(hip);
-      leg.knee.position.copy(knee);
-      leg.foot.position.copy(foot);
-      leg.foot.rotation.x = -wave * .7;
-      this.segment(leg.upper, hip, knee);
-      this.segment(leg.lower, knee, foot);
+    const sitting = ['sitSip', 'studyRead', 'pawSwipe', 'sitSniff', 'admire', 'wish'].includes(action);
+    const happy = ['pet', 'celebrate', 'dance', 'grooveDance', 'paw', 'pawSwipe', 'pawSplash', 'shake', 'wish', 'pushDoor', 'sitSip', 'bowGreet', 'splashJump', 'typeCode'].includes(action);
+    const shakingOff = action === 'shakeOff';
+    const falling = action === 'fall';
+    const linMotion = reduced ? 0 : Math.max(0, speed) / PET_SCALE;
+    const turnMotion = reduced ? 0 : Math.abs(turnSpeed) * .68;
+    const rawMotion = Math.max(linMotion, turnMotion);
+    // Smooth gait speed damping so key taps & stops flow organically without cadence snaps
+    this.gaitSpeed = damp(this.gaitSpeed || 0, rawMotion, rawMotion > (this.gaitSpeed || 0) ? 14 : 9, elapsed);
+    const motion = this.gaitSpeed;
+
+    // Engage walk cycle immediately on any movement or turning (zero gliding/skating!)
+    const walkTarget = falling ? 0 : smoothstep(motion, .012, .22);
+    this.walkBlend = damp(this.walkBlend || 0, walkTarget, walkTarget > (this.walkBlend || 0) ? 14 : 8.5, elapsed);
+    this.sleepBlend = damp(this.sleepBlend || 0, sleeping ? 1 : 0, sleeping ? 2.0 : 4.2, elapsed);
+    this.happyBlend = damp(this.happyBlend || 0, happy && !reduced ? 1 : 0, 5.2, elapsed);
+    this.pickupBlend = damp(this.pickupBlend || 0, action === 'retrieve' ? 1 : 0, 6, elapsed);
+    this.sniffBlend = damp(this.sniffBlend || 0, ['sniff', 'drink', 'sitSniff'].includes(action) ? 1 : 0, 4.4, elapsed);
+    this.watchBlend = damp(this.watchBlend || 0, ['watch', 'admire', 'scanHolo', 'studyRead'].includes(action) ? 1 : 0, 4.4, elapsed);
+    this.danceBlend = damp(this.danceBlend || 0, ['dance', 'grooveDance'].includes(action) && !reduced ? 1 : 0, 4.6, elapsed);
+    this.crouchBlend = damp(this.crouchBlend || 0, action === 'crouch' ? 1 : 0, 14, elapsed);
+    this.landBlend = damp(this.landBlend || 0, action === 'land' ? 1 : 0, 14, elapsed);
+    this.jumpBlend = damp(this.jumpBlend || 0, action === 'jump' ? 1 : 0, 13, elapsed);
+    this.stretchBlend = damp(this.stretchBlend || 0, action === 'stretch' ? 1 : 0, 3.2, elapsed);
+    this.shakeBlend = damp(this.shakeBlend || 0, shakingOff && !reduced ? 1 : 0, 8, elapsed);
+    this.wishBlend = damp(this.wishBlend || 0, action === 'wish' ? 1 : 0, 4, elapsed);
+    this.pushDoorBlend = damp(this.pushDoorBlend || 0, action === 'pushDoor' ? 1 : 0, 10, elapsed);
+    this.fallBlend = damp(this.fallBlend || 0, falling ? 1 : 0, 12, elapsed);
+    this.sitBlend = damp(this.sitBlend || 0, sitting ? 1 : 0, 5.5, elapsed);
+    this.sipBlend = damp(this.sipBlend || 0, action === 'sitSip' ? 1 : 0, 5.0, elapsed);
+    this.typeBlend = damp(this.typeBlend || 0, ['typeCode', 'pawSwipe', 'pawSplash'].includes(action) && !reduced ? 1 : 0, 6.5, elapsed);
+    this.peekBlend = damp(this.peekBlend || 0, ['peekRim', 'scanHolo'].includes(action) ? 1 : 0, 5.5, elapsed);
+    this.warmBlend = damp(this.warmBlend || 0, action === 'warmCozy' ? 1 : 0, 3.8, elapsed);
+    this.bowBlend = damp(this.bowBlend || 0, action === 'bowGreet' ? 1 : 0, 6.2, elapsed);
+    this.splashJumpBlend = damp(this.splashJumpBlend || 0, action === 'splashJump' && !reduced ? 1 : 0, 7.5, elapsed);
+
+    const crouch = clamp(this.crouchBlend + this.landBlend * .85, 0, 1) * (1 - this.sleepBlend);
+    this.turnLean = damp(this.turnLean || 0, reduced ? 0 : clamp(turnSpeed * (speed + .25) * -.032, -.095, .095), 7, elapsed);
+
+    // Readable, joyful quadruped trot cadence (1.45..3.45 Hz) synced smoothly to speed & turning
+    const stepHz = clamp(1.45 + motion * .26 + turnMotion * .34 + Math.abs(climbRate) * .32, 1.45, 3.45);
+    if (!reduced && (motion > .012 || this.walkBlend > .025)) {
+      this.phase += stepHz * Math.PI * 2 * elapsed * Math.max(this.walkBlend, .36);
     }
-    this.tailPhase += reduced ? 0 : elapsed * (2 + this.happyBlend * 4);
-    this.tail.forEach((pivot, i) => {
-      pivot.rotation.x = .10 + i * .073;
-      pivot.rotation.y = (i === 0 ? -.46 : -.055) + (reduced ? 0 : Math.sin(this.tailPhase - i * .40) * (.065 + this.happyBlend * .105) * (1 - this.sleepBlend * .95));
+    const bob = (.026 * this.walkBlend + clamp(motion * .004, 0, .014)) * Math.sin(this.phase * 2);
+    const breathe = reduced ? 0 : Math.sin(time * (2.1 - (this.sleepBlend + this.warmBlend * .5) * .6)) * (.008 + (this.sleepBlend + this.warmBlend) * .006);
+    const shakeWave = this.shakeBlend * Math.sin(time * 28);
+    const pushPulse = this.pushDoorBlend * (Math.sin(time * 9.5) * .5 + .5);
+    const splashHop = this.splashJumpBlend * Math.pow(Math.max(0, Math.sin(time * 6.8)), 1.6);
+    const sipDip = this.sipBlend * (Math.sin(time * 2.6) * .5 + .5);
+
+    // Expressive stair-climbing & slope pitch adaptation
+    const frontGround = this.fallBlend > .4 ? 0 : groundHeight(0, .54);
+    const rearGround = this.fallBlend > .4 ? 0 : groundHeight(0, -.62);
+    const stepDelta = frontGround - rearGround;
+    const climbIntensity = clamp(Math.abs(stepDelta) * .55 + Math.abs(climbRate) * .35, 0, 1) * (1 - this.fallBlend);
+    const rawSlopePitch = clamp((-stepDelta * .52 - climbRate * .14), -.34, .34) * (1 - this.sleepBlend) * (1 - this.jumpBlend) * (1 - this.fallBlend) * (1 - this.sitBlend);
+    this.slopePitch = damp(this.slopePitch || 0, rawSlopePitch, 10, elapsed);
+
+    // Dynamic ballistic jump pitch (nose-up on takeoff -> level at apex -> nose-down preparing to land)
+    const jumpArcPitch = this.jumpBlend * (jumpProgress < .5
+      ? THREE.MathUtils.lerp(-.34, .0, jumpProgress * 2)
+      : THREE.MathUtils.lerp(.0, .24, (jumpProgress - .5) * 2));
+    const crouchPitch = this.crouchBlend * -.14 + this.landBlend * .12;
+
+    const stairLiftBody = climbIntensity * .055 * this.walkBlend;
+    this.body.position.y = .73 + this.walkBlend * .065 + stairLiftBody + bob + breathe
+      - this.sleepBlend * .135 - this.warmBlend * .145 - crouch * .135 - this.sitBlend * .09 - this.bowBlend * .11
+      + this.jumpBlend * .06 + this.pushDoorBlend * .055 + this.peekBlend * .06 + splashHop * .18;
+    this.body.rotation.z = this.walkBlend * .036 * Math.sin(this.phase) + this.turnLean
+      + this.danceBlend * Math.sin(time * 5.2) * .085
+      + this.typeBlend * Math.sin(time * 10.5) * .045
+      + shakeWave * .14 + this.fallBlend * Math.sin(time * 16) * .16 - this.pushDoorBlend * .06;
+    this.body.rotation.x = this.slopePitch + jumpArcPitch + crouchPitch + this.walkBlend * .022 * Math.cos(this.phase * 2)
+      + this.stretchBlend * .065 - this.wishBlend * .05 - this.sitBlend * .22 - this.peekBlend * .16
+      + this.bowBlend * .26 + this.warmBlend * .05 - this.pushDoorBlend * (.11 + pushPulse * .06) + this.fallBlend * .28;
+
+    this.pendant.rotation.z = reduced ? 0 : Math.sin(time * 2.5) * .045 + this.walkBlend * Math.sin(this.phase) * .11 + shakeWave * .22 + this.fallBlend * Math.sin(time * 18) * .25;
+    this.pendant.rotation.x = -.10 - this.walkBlend * .04 * Math.cos(this.phase * 2) - this.jumpBlend * .15 - this.fallBlend * .24 - this.bowBlend * .18;
+
+    this.head.position.y = 1.81 + this.walkBlend * .065 + stairLiftBody + bob * .85 + breathe
+      - this.sleepBlend * .13 - this.warmBlend * .135 - this.pickupBlend * .12 - this.sniffBlend * .08 - crouch * .125 - this.bowBlend * .18
+      - sipDip * .09 + this.sitBlend * .04 + this.peekBlend * .08 + this.jumpBlend * .08 + this.pushDoorBlend * .06 + splashHop * .19;
+    this.head.position.z = .42 + this.sniffBlend * .09 + this.pickupBlend * .05 + this.walkBlend * .03 + this.jumpBlend * .06
+      + this.pushDoorBlend * .09 + this.peekBlend * .11 + this.bowBlend * .12 + sipDip * .07 - this.sitBlend * .06;
+    this.head.rotation.x =
+      this.slopePitch * .52 +
+      jumpArcPitch * .48 -
+      this.crouchBlend * .18 +
+      this.landBlend * .14 +
+      this.sleepBlend * .17 +
+      this.warmBlend * .14 +
+      this.pickupBlend * .16 +
+      this.happyBlend * Math.sin(time * 6.8) * .038 -
+      .02 +
+      this.sniffBlend * (.19 + (reduced ? 0 : Math.sin(time * 5.8) * .03)) +
+      sipDip * .22 -
+      this.watchBlend * (action === 'studyRead' ? -.08 : .18) -
+      this.wishBlend * .16 -
+      this.peekBlend * .10 -
+      this.bowBlend * .20 -
+      this.pushDoorBlend * .12 +
+      this.fallBlend * .22 +
+      this.stretchBlend * .10;
+    this.head.rotation.z =
+      this.happyBlend * Math.sin(time * 4.1) * .072 +
+      (action === 'admire' || action === 'scanHolo' ? Math.sin(time * 1.9) * .16 : 0) +
+      this.walkBlend * Math.sin(this.phase) * .024 +
+      shakeWave * .24 +
+      this.pushDoorBlend * .08 +
+      this.fallBlend * Math.cos(time * 15) * .14 +
+      (reduced ? 0 : Math.sin(time * .75) * .022 * (1 - this.sleepBlend));
+    this.head.rotation.y =
+      shakeWave * .18 +
+      (action === 'studyRead' ? Math.sin(time * 2.2) * .22 : 0) +
+      (action === 'scanHolo' ? Math.sin(time * 1.6) * .26 : 0) +
+      clamp(turnSpeed * .085, -.22, .22) +
+      (reduced ? 0 : Math.sin(time * .58) * (.095 + this.watchBlend * .12) * (1 - this.walkBlend) * (1 - this.sleepBlend) * (1 - this.pushDoorBlend));
+
+    // Expressive ears & springy dual antennas
+    this.ears.forEach((ear, i) => {
+      const side = i === 0 ? -1 : 1;
+      ear.rotation.z = -side * .25 + (reduced ? 0 : (
+        this.happyBlend * Math.sin(time * 7.2 + i * 1.2) * .055 +
+        this.walkBlend * Math.sin(this.phase * 2 + i * .7) * .032 +
+        shakeWave * .16 -
+        side * this.sleepBlend * .06 -
+        side * this.jumpBlend * .09 -
+        side * this.fallBlend * (.22 + Math.sin(time * 22 + i) * .12) +
+        side * this.landBlend * .08
+      ));
+      ear.rotation.x = .05 + this.watchBlend * .06 - this.sleepBlend * .05 - this.jumpBlend * .16 - this.fallBlend * .28 + this.landBlend * .12;
     });
-    this.drawFace(this.sleepBlend > .65 ? 'sleep' : happy ? 'happy' : action === 'chase' ? 'chase' : 'idle', !happy && this.sleepBlend < .2 && time % 4.8 > 4.64);
+    this.antennas.forEach((ant, i) => {
+      ant.rotation.x = reduced ? 0 : -this.walkBlend * .09 - this.jumpBlend * .22 - this.fallBlend * .34 + this.landBlend * .18 + Math.sin(time * 5.2 + i) * (.025 + this.walkBlend * .055) - bob * 1.6;
+      ant.rotation.z = reduced ? 0 : Math.cos(time * 4.4 + i * 1.7) * (.02 + this.happyBlend * .05) + shakeWave * .28 + this.fallBlend * Math.sin(time * 24 + i) * .24;
+    });
+
+    // Subtle emissive breathing during charging or happy interactions (kept crisp without bloom halo)
+    const glowBoost = action === 'charging' ? .82 + Math.sin(time * 3.6) * .18 : .52 + this.happyBlend * .14;
+    this.materials.light.emissiveIntensity = glowBoost;
+
+    this.root.updateWorldMatrix(true, false);
+
+    // Expressive, continuous 4-paw gait IK with high stair-clearing lift, door-push paw & fall paddle
+    const strideAmp = (.135 + clamp(motion * .024, 0, .12)) * this.walkBlend;
+    const stairLiftExtra = climbIntensity * .22 * this.walkBlend;
+    const liftAmp = (.17 + clamp(motion * .014, 0, .065)) * this.walkBlend + stairLiftExtra;
+    const danceBounce = this.danceBlend * (1 - this.walkBlend);
+
+    for (const leg of this.legs) {
+      const isFront = leg.front === 1;
+      const rawCycle = ((this.phase + leg.phase) / (Math.PI * 2)) % 1;
+      const cycle = rawCycle < 0 ? rawCycle + 1 : rawCycle;
+      const swingDuty = .48;
+      const swing = cycle < swingDuty;
+      const progress = swing ? cycle / swingDuty : (cycle - swingDuty) / (1 - swingDuty);
+      const smoothProg = progress * progress * (3 - 2 * progress);
+
+      const swingArc = swing ? Math.sin(progress * Math.PI) : 0;
+      const danceStep = danceBounce * Math.max(0, Math.sin(time * 8.4 + leg.phase)) * .11;
+      const lift = swingArc * liftAmp + danceStep;
+      const stride = swing
+        ? THREE.MathUtils.lerp(-strideAmp, strideAmp, smoothProg)
+        : THREE.MathUtils.lerp(strideAmp, -strideAmp, progress);
+      const turnShuffle = clamp(turnSpeed * .028, -.06, .06) * leg.front * (swing ? smoothProg - .5 : .5 - progress) * 2 * this.walkBlend;
+
+      const wave = isFront && leg.side === -1 && ['paw', 'shake', 'pet', 'celebrate', 'dance', 'grooveDance', 'bowGreet', 'scanHolo'].includes(action)
+        ? this.happyBlend * (1 - this.walkBlend)
+        : 0;
+      const altPaw = isFront ? this.typeBlend * Math.max(0, Math.sin(time * (action === 'typeCode' ? 11.5 : 7.2) + (leg.side > 0 ? Math.PI : 0))) : 0;
+      const peekReach = isFront && leg.side === 1 ? this.peekBlend * (.5 + .5 * Math.sin(time * 3.4)) : 0;
+      const doorPush = isFront && leg.side === -1 ? this.pushDoorBlend : 0;
+      const fallPaddleY = this.fallBlend * (.14 + Math.sin(time * 18 + leg.phase) * .09);
+      const fallPaddleZ = this.fallBlend * Math.cos(time * 18 + leg.phase) * .16;
+      const fallSplayX = this.fallBlend * leg.side * .09;
+
+      // Expressive jump tuck/reach: front paws reach ahead at launch & landing, rear legs push back then tuck
+      const jumpReachZ = this.jumpBlend * (isFront
+        ? THREE.MathUtils.lerp(.20, .16, jumpProgress)
+        : THREE.MathUtils.lerp(-.22, .06, smoothstep(jumpProgress, .2, .9)));
+      const jumpLiftY = this.jumpBlend * (isFront
+        ? (.18 + .10 * Math.sin(jumpProgress * Math.PI))
+        : (.10 + .16 * Math.sin(jumpProgress * Math.PI)));
+
+      // Seated tuck on cushions/stools + play-bow reach
+      const sitZ = this.sitBlend * (isFront ? -.04 : .22);
+      const bowZ = this.bowBlend * (isFront ? .18 : -.04);
+      const baseZ = leg.z + (isFront ? .07 + this.stretchBlend * .13 : .01 - this.stretchBlend * .05) + sitZ + bowZ;
+      const hipY = (isFront ? .86 : .71) +
+        this.walkBlend * (isFront ? .035 : .062) +
+        stairLiftBody +
+        bob -
+        this.sleepBlend * .105 -
+        this.warmBlend * .125 -
+        this.sitBlend * (isFront ? -.04 : .16) -
+        this.bowBlend * (isFront ? .14 : -.06) -
+        crouch * .12 +
+        this.jumpBlend * (isFront ? .04 : -.02) +
+        this.pushDoorBlend * (isFront ? .06 : -.01) +
+        this.peekBlend * (isFront ? .08 : -.02) +
+        splashHop * .18 -
+        this.stretchBlend * (isFront ? .06 : -.015);
+      _hip.set(leg.x, hipY, leg.z);
+
+      _foot.set(
+        leg.x + turnShuffle - wave * .09 - doorPush * .06 + fallSplayX + altPaw * leg.side * -.04,
+        .136 + lift + jumpLiftY + fallPaddleY + splashHop * .20
+          + wave * (.25 + Math.sin(time * 8) * .03)
+          + altPaw * (action === 'pawSwipe' ? .30 : .22)
+          + peekReach * .22
+          + doorPush * (.27 + pushPulse * .07),
+        baseZ + stride + jumpReachZ + fallPaddleZ
+          + wave * .13 + altPaw * .18 + peekReach * .16 + doorPush * (.22 + pushPulse * .09)
+      );
+      if (this.fallBlend < .5) _foot.y += groundHeight(_foot.x, _foot.z);
+
+      // Silky settle smoothing when easing out of tricks/walk into idle (zero snap!)
+      if (this.walkBlend < .12 && this.jumpBlend < .05 && this.fallBlend < .05 && elapsed > 0 && leg.foot.position.lengthSq() > 0) {
+        _foot.lerpVectors(leg.foot.position, _foot, 1 - Math.exp(-elapsed * 20));
+      }
+
+      _foot.x = clamp(_foot.x, leg.x - .22, leg.x + .22);
+      _foot.z = clamp(_foot.z, baseZ - .32, baseZ + .34);
+      const footPitch = -wave * .58 - altPaw * .52 - peekReach * .42 - doorPush * (.52 + pushPulse * .12) + swingArc * .28 * this.walkBlend + this.jumpBlend * (isFront ? -.28 : .32) + this.fallBlend * Math.sin(time * 18 + leg.phase) * .35;
+      // Keep sole strictly >= support plane when grounded
+      if (this.fallBlend < .5) {
+        _foot.y = Math.max(_foot.y, .136 + groundHeight(_foot.x, _foot.z) + Math.max(0, -footPitch) * .24);
+      }
+
+      _delta.subVectors(_foot, _hip);
+      const lengthA = isFront ? .405 : .340;
+      const lengthB = isFront ? .385 : .320;
+      const distance = clamp(_delta.length(), .08, lengthA + lengthB - .002);
+      _dir.copy(_delta).normalize();
+      const along = (lengthA * lengthA - lengthB * lengthB + distance * distance) / (2 * distance);
+      const bendHeight = Math.sqrt(Math.max(0, lengthA * lengthA - along * along));
+      _bend.set(0, _dir.z, -_dir.y);
+      if (_bend.lengthSq() < 1e-6) _bend.set(0, 0, isFront ? 1 : -1);
+      else _bend.normalize().multiplyScalar(isFront ? -1 : 1);
+
+      _knee.copy(_hip).addScaledVector(_dir, along).addScaledVector(_bend, bendHeight);
+      leg.hip.position.copy(_hip);
+      leg.knee.position.copy(_knee);
+      leg.foot.position.copy(_foot);
+      leg.foot.rotation.x = footPitch;
+      // Align +Y upward (from lower joint to upper joint) so topR & shoulder badges sit at top
+      this.segment(leg.upper, _knee, _hip);
+      this.segment(leg.lower, _foot, _knee);
+    }
+
+    this.tailPhase += reduced ? 0 : elapsed * (2.5 + this.walkBlend * 2.4 + this.happyBlend * 4.4 + this.shakeBlend * 8 + this.fallBlend * 10);
+    this.tail.forEach((pivot, i) => {
+      // Natural graceful canine upward sweep (~65 deg total, compact footprint)
+      pivot.rotation.x = (i === 0 ? .28 : .122) - this.sleepBlend * .035 + this.fallBlend * .06;
+      pivot.rotation.y = (i === 0 ? -.18 : -.018) + (reduced ? 0 : (
+        Math.sin(this.tailPhase - i * .42) * (.068 + this.happyBlend * .115 + this.shakeBlend * .15 + this.fallBlend * .14) * (1 - this.sleepBlend * .92)
+      ));
+    });
+
+    const faceMood =
+      this.sleepBlend > .65 || this.warmBlend > .72 ? 'sleep' :
+      shakingOff || falling ? 'shakeOff' :
+      action === 'wish' || action === 'pet' || action === 'sitSip' ? 'love' :
+      happy || action === 'charging' ? 'happy' :
+      action === 'chase' || action === 'scanHolo' ? 'chase' :
+      'idle';
+    const blink = faceMood === 'idle' && this.sleepBlend < .2 && (time % 4.6 > 4.44);
+    this.drawFace(faceMood, blink);
+  }
+
+  dispose() {
+    this.geometries.forEach(g => g.dispose());
+    this.geometries.clear();
+    Object.values(this.materials).forEach(m => m.dispose());
+    this.faceTexture?.dispose();
   }
 }
