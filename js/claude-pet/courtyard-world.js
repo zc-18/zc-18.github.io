@@ -904,7 +904,7 @@ export function groundYAt(x, z) {
   if (x >= -3.8 && x <= .3 && z > -4.8 && z < -4.0) {
     return .44 * (1 - (z - (-4.8)) / .8);
   }
-  if (x >= -11.02 && x <= -9.48 && z >= -13.95 && z < -13.0) {
+  if (x >= -10.72 && x <= -9.28 && z >= -13.95 && z < -13.0) {
     return .44 * ((z - (-13.95)) / .95);
   }
   // East Tea Shop interior floor (y = 0.34) + courtyard door steps + east alley side door steps
@@ -945,150 +945,215 @@ export function indoorZoneAt(x, z) {
   if (x >= -12.6 && x <= 4.6 && z >= -13.0 && z <= -5.0) return 'hall';
   if (x >= 4.3 && x <= 9.6 && z >= -5.2 && z <= 4.55) return 'east';
   if (x >= -13.05 && x <= -7.8 && z >= -5.2 && z <= 4.05) return 'west';
+  if (x >= 4.6 && x <= 9.4 && z >= -12.9 && z <= -5.3) return 'sanctuary';
   if (x >= -4.1 && x <= .6 && z >= 5.75 && z <= 7.25) return 'gate';
   return null;
 }
 
 /**
- * Tight axis-aligned obstacle boxes [minX, maxX, minZ, maxZ] matching ONLY real solid geometry.
- * Zero invisible air walls: cooling mat, West Study, East Tea Shop, West Tea Kitchen,
- * East Deep Alley, and floating island outer edges are all freely explorable!
+ * Exact visual-matched circular solid obstacles { x, z, r } for round columns, poles, pots,
+ * vats, buckets, jars, trees, umbrellas, shrines & pedestals (merged with PlantSystem bamboo & banana stalks!).
+ * Zero oversized square corners or invisible air cushions!
+ */
+export function createCourtyardCircles() {
+  return [
+    // Main Hall front porch wooden columns + stone bases (column r=0.17, stone plinth r=0.22)
+    { x: -8.0, z: -5.1, r: .21 },
+    { x: -4.0, z: -5.1, r: .21 },
+    { x: .5, z: -5.1, r: .21 },
+    { x: 4.2, z: -5.1, r: .21 },
+    // Main Hall interior round props (umbrella crock, holo pedestal, NE kettle & water vat)
+    { x: -7.58, z: -6.42, r: .20 },   // Hall umbrella crock (cyl r=0.20)
+    { x: .62, z: -6.95, r: .18 },     // Hall holo menu pedestal (base r=0.20, pole 0.03)
+    { x: 3.45, z: -12.05, r: .28 },   // Hall NE kettle stove (s=1.35 -> r=0.28)
+    { x: 3.55, z: -11.0, r: .36 },    // Hall NE water vat (s=0.55 -> belly r=0.36)
+    // West Kitchen interior kettle & water vat
+    { x: -9.15, z: 3.28, r: .22 },    // West kitchen kettle (s=1.0 -> r=0.21)
+    { x: -11.88, z: 3.30, r: .34 },   // West kitchen water vat (s=0.52 -> belly r=0.34)
+    // Secret Sanctuary round centerpieces & 5 hexagonal Friend Shrines (exact visual radii!)
+    { x: 7.0, z: -9.1, r: .57 },      // Central Floating Armillary Lotus Fountain (base r=0.54..0.60)
+    { x: 5.42, z: -5.92, r: .40 },    // SW Crystal Wishing Tree planter (r=0.36..0.42)
+    { x: 8.58, z: -5.92, r: .39 },    // SE Neon Cyber Gachapon machine (0.66x0.56 rotated)
+    { x: 5.32, z: -10.85, r: .30 },   // Friend Shrine 1 (xvsf, hex base r=0.28..0.32)
+    { x: 5.32, z: -7.55, r: .30 },    // Friend Shrine 2 (zhz0177)
+    { x: 7.0, z: -6.12, r: .30 },     // Friend Shrine 3 (bxhhf)
+    { x: 8.68, z: -7.55, r: .30 },    // Friend Shrine 4 (huangdi)
+    { x: 8.68, z: -10.85, r: .30 },   // Friend Shrine 5 (curlysean)
+    // Courtyard specimen trees (exact octagonal stone planter curb radius)
+    { x: -6.45, z: 3.35, r: .60 },    // SW Courtyard maple tree planter (curbR=0.62*0.92)
+    { x: -14.3, z: 2.8, r: .61 },     // Outer west osmanthus tree planter (curbR=0.62*0.94)
+    // Courtyard & street rain water vats (exact belly radius ~0.62*s)
+    { x: -5.5, z: -4.45, r: .62 },    // West celadon lotus rain vat (s=1.0)
+    { x: -5.0, z: 5.5, r: .53 },      // SW rain vat (s=0.85)
+    { x: 2.12, z: 7.38, r: .50 },     // Street water vat (s=0.80)
+    // All 5 wooden buckets (exact rim radius ~0.26*s)
+    { x: -2.2, z: 5.55, r: .26 },     // Courtyard bucket (south, s=1.0)
+    { x: .55, z: -4.3, r: .23 },      // Courtyard bucket (north, s=0.9)
+    { x: 3.85, z: -3.3, r: .22 },     // Courtyard bucket (east, s=0.85)
+    { x: 4.95, z: 7.2, r: .26 },      // South exterior bucket (s=1.0)
+    { x: 13.6, z: -6.2, r: .26 },     // East Deep Alley bucket (s=1.0)
+    // All 15 ceramic potted plants (exact pot lip radius ~0.29*s, ZERO square corner air!)
+    { x: -4.35, z: -3.75, r: .30 },   // Courtyard potted bush (NW, s=1.05)
+    { x: .85, z: -3.75, r: .29 },     // Courtyard potted flower (NE, s=1.0)
+    { x: -5.95, z: 5.85, r: .28 },    // Courtyard potted bonsai (SW, s=0.95)
+    { x: .25, z: 5.85, r: .28 },      // Courtyard potted orchid (S, s=0.95)
+    { x: 3.0, z: -2.9, r: .26 },      // Courtyard potted bonsai (E, s=0.9)
+    { x: -7.3, z: -4.9, r: .26 },     // Courtyard potted orchid (WNW, s=0.9)
+    { x: 8.6, z: 5.6, r: .29 },       // Courtyard potted bush (SE, s=1.0)
+    { x: -7.34, z: -3.6, r: .28 },    // West porch potted bush (s=0.95)
+    { x: -7.36, z: 1.05, r: .24 },    // West porch potted flower (s=0.82)
+    { x: -12.6, z: 7.2, r: .29 },     // South street potted bush (W, s=1.0)
+    { x: -5.7, z: 7.1, r: .26 },      // South street potted orchid (s=0.9)
+    { x: 8.5, z: 7.2, r: .29 },       // South street potted flower (E, s=1.0)
+    { x: 9.15, z: 7.25, r: .25 },     // South street potted bush (E, s=0.85)
+    { x: 13.33, z: 3.58, r: .27 },    // East Deep Alley potted orchid (S, s=0.92)
+    { x: 13.33, z: .82, r: .27 },     // East Deep Alley potted flower (N, s=0.92)
+    // Open umbrella stone bases & closed umbrellas (exact pole/base radius)
+    { x: 2.2, z: 2.6, r: .21 },       // Courtyard red umbrella stone base (r=0.22)
+    { x: -8.1, z: 7.52, r: .20 },     // Night-market tea stall umbrella stone stand (r=0.20)
+    { x: 10.05, z: -9.8, r: .085 },   // East alley closed umbrella (r=0.075)
+    { x: -4.25, z: -4.95, r: .085 },  // Hall porch closed umbrella
+    { x: -4.75, z: 6.98, r: .085 },   // South exterior closed umbrella
+    // Exterior clay tea jars (exact belly radius 0.164*s)
+    { x: 5.5, z: -13.85, r: .23 },    // North outer large tea jar 1 (s=1.4)
+    { x: 6.35, z: -13.95, r: .18 },   // North outer tea jar 2 (s=1.1)
+    { x: 10.25, z: -11.3, r: .21 },   // East alley tea jar 1 (s=1.3)
+    { x: 10.3, z: -10.5, r: .16 },    // East alley tea jar 2 (s=1.0)
+    // Utility poles, lamp post, banner pole & tall signposts (exact ground pole radius, signs overhead!)
+    { x: -14.6, z: 7.6, r: .14 },     // Utility pole p2 (SW street, r=0.13)
+    { x: 10.4, z: -14.4, r: .14 },    // Utility pole p3 (NE alley, r=0.13)
+    { x: 13.4, z: -15.4, r: .06 },    // Far NE lamp pole (0.07x0.07)
+    { x: -9.95, z: 7.4, r: .06 },     // Night-market tea stall banner pole (r=0.045)
+    { x: 5.55, z: 5.75, r: .07 },     // Courtyard 茶寮 directional signpost pole (r=0.05, sign at y=1.45!)
+    { x: 9.25, z: 8.95, r: .06 },     // East corner directional signpost pole (0.08x0.08, sign at y=1.92!)
+    { x: 9.65, z: -14.15, r: .06 }    // NE Alley Vortex guide signpost pole (r=0.045, sign at y=1.65!)
+  ];
+}
+
+/**
+ * Tight axis-aligned obstacle boxes [minX, maxX, minZ, maxZ] matched 1:1 to real solid rectangular geometry.
+ * Round props are handled cleanly by createCourtyardCircles() above so ZERO invisible air barriers exist!
  */
 export function createCourtyardObstacles() {
   return [
-    // --- Main Hall & West Study Perimeter + Interior (split cleanly around Back Door x=-10.88..-9.62!) ---
-    [-13.1, -10.88, -13.1, -12.38],  // Hall north back wall (west of Back Door)
-    [-9.62, 4.9, -13.1, -12.38],     // Hall north back wall (east of Back Door)
-    [-11.24, -10.92, -13.94, -12.82],// Back Door west stair cheek curb (垂带石)
-    [-9.58, -9.26, -13.94, -12.82],  // Back Door east stair cheek curb (垂带石)
-    [-13.1, -12.02, -12.5, -5.95],   // Hall west outer wall + study shelves
-    [-12.54, -11.22, -12.38, -11.68],// Study NW cabinet (clear of Back Door!)
-    [-9.56, -8.28, -12.32, -11.66],  // Study north Rosewood Guqin stand (clear of Back Door!)
-    [-11.20, -9.40, -8.35, -7.28],   // Study calligraphy desk & tucked stool
-    [-12.05, -11.45, -6.98, -6.38],  // Study SW pine bonsai stand
-    [-8.10, -7.90, -12.6, -9.3],     // Study lattice divider (3.1m wide open entrance south of z=-9.3!)
-    [4.18, 5.0, -12.5, -4.75],       // Hall east wall + display case
-    [-12.5, -3.76, -6.18, -5.82],    // Hall front south wall (left of doorway)
-    [.26, 4.25, -6.18, -5.82],       // Hall front south wall (right of doorway)
-    [-8.0, -3.92, -4.96, -4.72],     // Hall front porch drop-off guardrail (left of steps)
-    [.42, 4.6, -4.96, -4.72],        // Hall front porch drop-off guardrail (right of steps)
-    [-4.06, -3.66, -4.96, -3.96],    // Hall front stair west cheek curb (垂带石 — no side pass-through!)
-    [.16, .56, -4.96, -3.96],        // Hall front stair east cheek curb (垂带石 — no side pass-through!)
-    [-7.80, -7.36, -6.64, -6.20],    // Hall umbrella crock
-    [-6.38, -4.82, -10.36, -9.24],   // Hall carved rosewood daybed
-    [-6.25, -3.75, -12.35, -11.82],  // Hall north-west shelf
-    [-3.32, -.18, -12.35, -11.82],   // Hall north altar table
-    [.25, 2.75, -12.35, -11.82],     // Hall north-east shelf
-    [-2.75, -.75, -9.80, -8.80],     // Hall central low tea table
-    // Note: The 4 brocade cushions around the low tea table are now walkable like stairs via groundYAt!
-    [.85, 2.65, -11.08, -10.12],     // Hall 3-panel carved folding screen
-    [2.82, 4.18, -12.35, -10.02],    // Hall NE kettle & water vat corner
-    [.42, .84, -7.12, -6.74],        // Hall holo menu pedestal
-    [2.14, 2.76, -8.32, -8.08],      // Charging dock wooden backrest
+    // --- Main Hall & West Study Perimeter + Interior (exact 3D mesh extents, split cleanly around Back Door!) ---
+    [-12.72, -10.60, -13.20, -12.78],// Hall north back wall (west of Back Door)
+    [-9.40, 4.72, -13.20, -12.78],   // Hall north back wall (east of Back Door)
+    [-10.96, -10.72, -14.22, -13.14],// Back Door west stair cheek curb (垂带石)
+    [-9.28, -9.04, -14.22, -13.14],  // Back Door east stair cheek curb (垂带石)
+    [-12.72, -12.28, -13.0, -5.95],  // Hall west outer wall
+    [-12.28, -11.82, -11.72, -7.48], // Study west bookshelf (x=-12.04, d=0.42, w=4.2)
+    [-13.25, -12.48, -6.10, -5.18],  // West outer brick wall connecting Hall & West Kitchen (zero gap!)
+    [-12.50, -11.26, -12.72, -12.16],// Study NW cabinet (w=1.24, d=0.54 at -11.88, -12.44)
+    [-9.61, -8.23, -12.62, -12.12],  // Study north Rosewood Guqin stand (w=1.38, d=0.48 at -8.92, -12.36)
+    [-11.22, -9.38, -8.38, -7.62],   // Study calligraphy desk (1.85x0.76 at -10.3, -8.0)
+    [-10.52, -10.08, -7.63, -7.20],  // Study tucked calligraphy stool (0.43x0.43 at -10.3, -7.42)
+    [-11.93, -11.57, -6.86, -6.50],  // Study SW pine bonsai stand (0.35x0.35 at -11.75, -6.68)
+    [-8.08, -7.92, -12.72, -9.30],   // Study lattice divider (3.1m wide open entrance south of z=-9.3!)
+    [4.28, 4.72, -13.0, -5.82],      // Hall east wall
+    [3.78, 4.28, -9.80, -7.60],      // Hall east display case (2.2x0.46 at 4.02, -8.7)
+    [-12.55, -3.76, -6.16, -5.84],   // Hall front south wall (left of doorway)
+    [.26, 4.55, -6.16, -5.84],       // Hall front south wall (right of doorway)
+    [-12.55, -3.92, -4.96, -4.74],   // Hall front porch drop-off guardrail (left of steps)
+    [.42, 4.6, -4.96, -4.74],        // Hall front porch drop-off guardrail (right of steps)
+    [-4.02, -3.70, -4.96, -3.96],    // Hall front stair west cheek curb (垂带石)
+    [.20, .52, -4.96, -3.96],        // Hall front stair east cheek curb (垂带石)
+    [-6.41, -4.79, -10.39, -9.21],   // Hall carved rosewood daybed (1.62x1.18 at -5.6, -9.8)
+    [-6.30, -3.70, -12.74, -12.26],  // Hall north-west shelf (2.6x0.45 at -5.0, -12.5)
+    [-3.35, -.15, -12.60, -12.02],   // Hall north altar table (3.2x0.55 at -1.75, -12.3)
+    [.20, 2.80, -12.74, -12.26],     // Hall north-east shelf (2.6x0.45 at 1.5, -12.5)
+    [-2.75, -.75, -9.80, -8.80],     // Hall central low tea table (2.0x1.0 at -1.75, -9.3)
+    // Note: The 4 brocade cushions around the low tea table are walkable like stairs via groundYAt!
+    [.90, 2.62, -11.02, -10.18],     // Hall 3-panel carved folding screen
+    [2.11, 2.79, -8.31, -8.13],      // Charging dock wooden backrest (0.68x0.18 at 2.45, -8.22)
 
     // --- East Tea Shop (Both Courtyard Door & East Alley Side Door interactive + stair cheeks!) ---
-    [4.28, 5.10, -5.25, .72],        // East shop west counter bar & wall (north of doorway)
-    [4.28, 4.72, 3.42, 4.65],        // East shop west wall (south of doorway)
-    [3.52, 4.30, .44, .72],          // East courtyard stair north cheek curb (垂带石)
-    [3.52, 4.30, 3.38, 3.66],        // East courtyard stair south cheek curb (垂带石)
-    [4.5, 9.65, -5.45, -4.58],       // East shop north wall + apothecary chest + Duobaoge (seals Secret Sanctuary south edge; clear of eastSide z=-4.5..-3.5!)
-    [4.5, 9.8, 3.68, 4.65],          // East shop south wall + low sideboard + grain baskets
-    [8.95, 9.85, -5.2, -4.55],       // East shop east wall (north of East Alley Side Door)
-    [8.95, 9.85, -3.45, 4.65],       // East shop east wall + mural console + alley counter + bookshelf
-    [9.84, 10.62, -4.82, -4.54],     // East Alley Side Door stair north cheek curb (垂带石)
-    [9.84, 10.62, -3.46, -3.18],     // East Alley Side Door stair south cheek curb (垂带石)
-    [6.72, 7.88, -1.85, .45],        // East shop center holographic teapot island
-    [5.82, 6.34, -.88, -.36],        // East shop carved tea-tasting bar stool (puppy hops onto it for 'bar'!)
+    [4.35, 5.19, -5.22, .68],        // East shop west wall & tea counter bar (north of doorway)
+    [3.84, 4.26, -5.15, .65],        // East shop courtyard counter stone step
+    [4.34, 4.66, 3.42, 4.65],        // East shop west wall (south of doorway)
+    [3.56, 4.28, .48, .72],          // East courtyard stair north cheek curb (垂带石)
+    [3.56, 4.28, 3.38, 3.62],        // East courtyard stair south cheek curb (垂带石)
+    [4.50, 9.65, -5.40, -4.98],      // East shop north wall
+    [5.30, 8.50, -4.98, -4.46],      // East shop north apothecary chest + Duobaoge (clear of eastSide!)
+    [4.50, 9.72, 4.28, 4.72],        // East shop south wall
+    [4.72, 8.05, 3.54, 4.28],        // East shop south sideboard + 3 grain baskets
+    [9.28, 9.74, -5.22, -4.52],      // East shop east wall (north of East Alley Side Door)
+    [9.28, 9.74, -3.48, 4.65],       // East shop east wall (south of East Alley Side Door)
+    [8.76, 9.28, -3.29, -1.81],      // East shop east art curio console (0.44x1.48 at 8.98, -2.55)
+    [8.60, 9.28, -1.40, 2.00],       // East shop east tea tasting bench counter (0.55x3.4 at 8.88, 0.3)
+    [8.82, 9.28, 2.41, 4.29],        // East shop east carved rosewood bookshelf (0.44x1.88 at 9.04, 3.35)
+    [9.84, 10.58, -4.78, -4.58],     // East Alley Side Door stair north cheek curb (垂带石)
+    [9.84, 10.58, -3.42, -3.22],     // East Alley Side Door stair south cheek curb (垂带石)
+    [9.68, 10.58, -1.62, 2.22],      // East alley exterior tea shelf & stone counter step
+    [6.65, 7.95, -1.90, .50],        // East shop center holographic teapot island (1.3x2.4 at 7.3, -0.7)
+    [5.86, 6.30, -.84, -.40],        // East shop carved tea-tasting bar stool (0.43x0.43 at 6.08, -0.62)
 
     // --- West Tea Kitchen (Both Courtyard Door & West Bamboo Side Door interactive + stair cheeks!) ---
-    [-8.22, -7.60, -5.25, -1.82],    // West kitchen east wall (north of doorway)
-    [-8.22, -7.60, .62, 4.15],       // West kitchen east wall (south of doorway) + porch bench
-    [-7.82, -7.06, -2.12, -1.84],    // West courtyard stair north cheek curb (垂带石)
-    [-7.82, -7.06, .64, .92],        // West courtyard stair south cheek curb (垂带石)
-    [-8.86, -8.28, 1.88, 2.42],      // West kitchen SE plum bonsai stand
-    [-13.15, -12.02, -5.2, -1.35],   // West kitchen west outer wall + scholar bookshelf (north of West Side Door)
-    [-13.15, -12.02, -.15, 4.15],    // West kitchen west outer wall + apothecary chest (south of West Side Door)
-    [-13.72, -12.92, -1.58, -1.30],  // West Side Door stair north cheek curb (垂带石)
-    [-13.72, -12.92, -.20, .08],     // West Side Door stair south cheek curb (垂带石)
-    [-13.1, -7.9, -5.3, -3.92],      // West kitchen north wall + warm tea-roasting stove
-    [-13.1, -7.9, 3.22, 4.15],       // West kitchen south wall + bookshelf + kettle & water vat
-    [-11.24, -9.66, -.12, 1.18],     // West kitchen central prep tea table + tucked stools
+    [-8.16, -7.84, -5.22, -1.80],    // West kitchen east wall (north of doorway)
+    [-8.16, -7.84, .60, 4.15],       // West kitchen east wall (south of doorway)
+    [-7.67, -7.23, 1.50, 3.30],      // West kitchen exterior courtyard porch bench (0.43x1.8 at -7.45, 2.4)
+    [-7.78, -7.06, -2.09, -1.87],    // West courtyard stair north cheek curb (垂带石)
+    [-7.78, -7.06, .67, .89],        // West courtyard stair south cheek curb (垂带石)
+    [-8.74, -8.38, 1.97, 2.33],      // West kitchen SE plum bonsai stand (0.36x0.36 at -8.56, 2.15)
+    [-13.26, -12.74, -5.22, -1.32],  // West kitchen west outer wall (north of West Side Door)
+    [-13.26, -12.74, -.18, 4.15],    // West kitchen west outer wall (south of West Side Door)
+    [-12.74, -12.28, -4.46, -2.14],  // West kitchen scholar bookshelf (0.42x2.32 at -12.50, -3.3)
+    [-12.74, -12.19, 1.40, 2.96],    // West kitchen apothecary chest (0.48x1.56 at -12.44, 2.18)
+    [-13.72, -12.96, -1.55, -1.35],  // West Side Door stair north cheek curb (垂带石)
+    [-13.72, -12.96, -.15, .05],     // West Side Door stair south cheek curb (垂带石)
+    [-13.25, -7.85, -5.40, -4.98],   // West kitchen north wall
+    [-11.40, -9.20, -4.95, -3.90],   // West kitchen warm tea-roasting stove (2.2x1.0 at -10.3, -4.4)
+    [-13.25, -7.85, 3.78, 4.22],     // West kitchen south wall
+    [-11.59, -9.45, 3.32, 3.78],     // West kitchen south rosewood bookshelf (2.14x0.40 at -10.52, 3.52)
+    [-10.84, -9.60, -.32, .92],      // West kitchen central prep tea table (1.24x1.24 at -10.22, 0.3)
+    [-10.44, -10.00, .82, 1.26],     // West kitchen central south stool (0.43x0.43 at -10.22, 1.04)
+    [-11.18, -10.74, .08, .52],      // West kitchen central west stool (0.43x0.43 at -10.96, 0.3)
 
-    // --- NE Secret Sanctuary (友链星渊) Perimeter & Interactive 3D Attractions ---
-    [4.5, 6.05, -13.28, -12.72],     // Secret Sanctuary north wall (west of Cyber Vortex Portal x=6.05..7.95)
-    [7.95, 9.8, -13.28, -12.72],     // Secret Sanctuary north wall (east of Cyber Vortex Portal)
-    [6.42, 7.58, -9.68, -8.52],      // Central Floating Celestial Armillary Lotus Fountain
-    [4.96, 5.88, -6.38, -5.46],      // SW Crystal Wishing Tree planter
-    [8.12, 9.04, -6.38, -5.46],      // SE Neon Cyber Gachapon Fortune Machine
-    [4.98, 5.66, -11.19, -10.51],    // Friend Shrine 1 (xvsf)
-    [4.98, 5.66, -7.89, -7.21],      // Friend Shrine 2 (zhz0177)
-    [6.66, 7.34, -6.46, -5.78],      // Friend Shrine 3 (bxhhf)
-    [8.34, 9.02, -7.89, -7.21],      // Friend Shrine 4 (huangdi)
-    [8.34, 9.02, -11.19, -10.51],    // Friend Shrine 5 (curlysean)
-    [9.48, 9.82, -14.32, -13.98],    // NE Alley Vortex guide signpost pole
+    // --- NE Secret Sanctuary (友链星渊) Perimeter & North Outer Crates ---
+    [4.50, 6.05, -13.26, -12.74],    // Secret Sanctuary north wall (west of Cyber Vortex Portal x=6.05..7.95)
+    [7.95, 9.76, -13.26, -12.74],    // Secret Sanctuary north wall (east of Cyber Vortex Portal)
+    [7.65, 8.95, -14.13, -13.47],    // North outer crates (1.3x0.65 at 8.3, -13.8)
 
     // --- Courtyard Perimeter Walls & Gate Cheek Curbs ---
-    [-13.15, -12.72, 4.2, 6.82],     // West outer wall south segment
-    [9.22, 9.8, -13.0, -5.18],       // East outer wall north segment
-    [9.22, 9.8, 4.7, 6.82],          // East outer wall south segment
-    [-13.15, -3.18, 6.22, 6.86],     // South outer wall (west of gate)
-    [-.32, 9.8, 6.22, 6.86],         // South outer wall (east of gate)
-    [-3.82, -3.44, 6.80, 7.90],      // Gate step west cheek curb (垂带石)
-    [-.06, .32, 6.80, 7.90],         // Gate step east cheek curb (垂带石)
+    [-13.25, -12.74, 4.10, 6.76],    // West outer wall south segment
+    [-13.99, -13.21, 6.68, 6.82],    // West short corner wooden fence
+    [9.24, 9.76, -13.0, -5.18],      // East outer wall north segment
+    [9.24, 9.76, 4.65, 6.76],        // East outer wall south segment
+    [-13.25, -3.18, 6.24, 6.76],     // South outer wall (west of gate)
+    [-.32, 9.76, 6.24, 6.76],        // South outer wall (east of gate)
+    [-3.77, -3.49, 6.84, 7.88],      // Gate step west cheek curb (垂带石)
+    [-.01, .27, 6.84, 7.88],         // Gate step east cheek curb (垂带石)
 
-    // --- Central Courtyard Features, Potted Plants, Vases & Buckets (ZERO pass-through!) ---
-    [-6.05, -4.95, -5.0, -3.9],      // West celadon lotus rain vat
-    [.98, 2.82, -4.82, -4.08],       // East stone koi trough
-    [-6.92, -5.98, -2.98, -2.32],    // West porch gramophone table
-    [-6.98, -5.92, 2.82, 3.88],      // SW Courtyard maple tree stone planter
-    [-5.48, -4.52, 5.02, 5.98],      // SW rain vat
-    [-4.28, -2.52, 5.16, 5.78],      // South courtyard bench
-    [-2.48, -1.92, 5.26, 5.84],      // Courtyard bucket (south)
-    [.26, .84, -4.58, -4.02],        // Courtyard bucket (north)
-    [3.58, 4.12, -3.56, -3.04],      // Courtyard bucket (east)
-    [-4.72, -3.98, -4.12, -3.38],    // Courtyard potted bush (NW)
-    [.48, 1.22, -4.12, -3.38],       // Courtyard potted flower (NE)
-    [-6.30, -5.60, 5.50, 6.20],      // Courtyard potted bonsai (SW)
-    [-.10, .60, 5.50, 6.20],         // Courtyard potted orchid (S)
-    [2.66, 3.34, -3.24, -2.56],      // Courtyard potted bonsai (E)
-    [-7.64, -6.96, -5.24, -4.56],    // Courtyard potted orchid (WNW)
-    [8.24, 8.96, 5.24, 5.96],        // Courtyard potted bush (SE)
-    [-7.70, -6.98, -3.96, -3.24],    // West porch potted bush
-    [-7.68, -7.04, .73, 1.37],       // West porch potted flower
-    [2.02, 2.38, 2.42, 2.78],        // Red umbrella stone base
-    [3.12, 3.58, -4.2, 1.12],        // Courtyard east rill north segment
-    [3.12, 3.58, 2.78, 4.05],        // Courtyard east rill middle segment
-    [3.12, 3.58, 5.15, 6.08],        // Courtyard east rill south segment
-    [6.42, 7.58, 4.80, 5.60],        // Courtyard vending machine
-    [4.96, 6.14, 5.56, 5.94],        // Courtyard 茶寮 directional post
+    // --- Central Courtyard Rectangular Features (round vats/pots/buckets/trees are exact circles above!) ---
+    [1.00, 2.80, -4.80, -4.10],      // East stone koi trough (1.8x0.7 at 1.9, -4.45)
+    [-6.91, -5.99, -3.01, -2.29],    // West porch gramophone table (0.92x0.72 at -6.45, -2.65)
+    [-4.25, -2.55, 5.23, 5.67],      // South courtyard bench (1.7x0.43 at -3.4, 5.45)
+    [3.14, 3.56, -4.20, 1.12],       // Courtyard east rill north segment
+    [3.14, 3.56, 2.78, 4.05],        // Courtyard east rill middle segment
+    [3.14, 3.56, 5.15, 6.08],        // Courtyard east rill south segment
+    [6.47, 7.53, 4.85, 5.55],        // Courtyard vending machine (1.05x0.70 at 7.0, 5.2)
 
-    // --- South Street, Open East Deep Alley, Pots & Canal Railings ---
-    [-9.45, -6.55, 7.46, 9.48],      // Night-market tea stall + umbrella stand + stool
-    [-12.96, -12.24, 6.84, 7.56],    // South street potted bush (W)
-    [-6.04, -5.36, 6.76, 7.44],      // South street potted orchid
-    [8.14, 8.86, 6.84, 7.56],        // South street potted flower (E)
-    [8.82, 9.48, 6.92, 7.58],        // South street potted bush (E)
-    [-4.80, -3.90, 7.72, 8.80],      // West sculpted stone lion
-    [.40, 1.32, 7.72, 8.80],         // East sculpted stone lion
-    [1.62, 2.62, 6.88, 7.88],        // Relocated street water vat
-    [-6.40, -5.70, 7.38, 7.92],      // Street holo sign base
-    [2.52, 4.58, 6.88, 7.58],        // South wall exterior bench + bucket
-    [9.12, 9.42, 8.80, 9.10],        // East corner directional signpost
-    [10.02, 10.82, 7.45, 8.45],      // East alley portal LEFT holo pylon + utility pole
-    [13.38, 14.12, 7.65, 9.55],      // East alley portal RIGHT holo pylon + weather screen + street lamp
-    [13.12, 13.85, -2.85, -1.55],    // East Deep Alley cyber tea kiosk
-    [12.52, 13.80, 1.15, 3.25],      // East Deep Alley lantern tea nook + tucked stools
-    [12.98, 13.68, 3.24, 3.92],      // East Deep Alley potted orchid (S)
-    [12.98, 13.68, .48, 1.16],       // East Deep Alley potted flower (N)
-    [13.30, 13.90, -6.50, -5.90],    // East Deep Alley bucket
-    [9.85, 10.68, -12.55, -10.15],   // Alley north jars & arch west pillar
-    [13.05, 14.18, -9.78, -8.82],    // Alley wooden crates
-    [13.45, 14.22, -12.65, -12.15],  // Alley arch east pillar
-    [-14.85, -13.75, 2.25, 3.35],    // Outer west osmanthus tree planter
-    [-16.0, 4.22, 14.12, 14.44],     // South canal stone railing (west of bridge)
-    [6.98, 14.44, 14.12, 14.44],     // South canal stone railing (east of bridge)
-    [14.12, 14.44, -16.0, 4.52],     // East canal stone railing (north of bridge)
-    [14.12, 14.44, 6.68, 14.44]      // East canal stone railing (south of bridge)
+    // --- South Street, Open East Deep Alley & Canal Railings ---
+    [-9.35, -6.65, 7.72, 8.88],      // Night-market tea stall table (2.7x1.15 at -8.0, 8.3)
+    [-8.02, -7.58, 9.23, 9.67],      // Night-market tea stall stool (0.43x0.43 at -7.8, 9.45)
+    [-4.77, -3.93, 7.74, 8.76],      // West sculpted stone lion pedestal (0.85x1.03 at -4.35, 8.25)
+    [.43, 1.27, 7.74, 8.76],         // East sculpted stone lion pedestal (0.85x1.03 at 0.85, 8.25)
+    [-6.35, -5.75, 7.48, 7.82],      // Street holo sign base (0.6x0.34 at -6.05, 7.65)
+    [2.60, 4.40, 6.98, 7.42],        // South wall exterior bench (1.8x0.43 at 3.5, 7.2)
+    [10.22, 11.08, 7.42, 8.28],      // East alley portal LEFT holo pylon + utility pole
+    [13.06, 13.90, 7.52, 8.28],      // East alley portal RIGHT holo pylon + angled screen
+    [13.68, 14.00, 8.44, 9.64],      // East alley right telemetry screen + street lamp base
+    [13.16, 13.76, -2.84, -1.56],    // East Deep Alley cyber tea kiosk (0.44x1.28 + shelf at 13.52, -2.2)
+    [13.02, 13.74, 1.14, 3.26],      // East Deep Alley lantern tea nook table (0.72x2.12 at 13.38, 2.2)
+    [12.52, 12.96, 1.46, 1.90],      // East Deep Alley tea nook north stool (0.43x0.43 at 12.74, 1.68)
+    [12.52, 12.96, 2.50, 2.94],      // East Deep Alley tea nook south stool (0.43x0.43 at 12.74, 2.72)
+    [9.83, 10.13, -12.55, -12.25],   // Alley arch west wooden pillar (0.30x0.30 at 9.98, -12.4)
+    [13.87, 14.17, -12.55, -12.25],  // Alley arch east wooden pillar (0.30x0.30 at 14.02, -12.4)
+    [13.08, 13.92, -9.66, -8.94],    // Alley wooden crates (0.8x0.6 at 13.5, -9.3)
+    [-16.0, 4.22, 14.14, 14.42],     // South canal stone railing (west of bridge)
+    [6.98, 14.42, 14.14, 14.42],     // South canal stone railing (east of bridge)
+    [14.14, 14.42, -16.0, 4.52],     // East canal stone railing (north of bridge)
+    [14.14, 14.42, 6.68, 14.42]      // East canal stone railing (south of bridge)
   ];
 }
 
@@ -1282,6 +1347,7 @@ export function buildCourtyardWorld(renderer, scene, { lowPower = false, reduced
     fx,
     waters: ctx.waters,
     obstacles: createCourtyardObstacles(),
+    circles: [...createCourtyardCircles(), ...(plants.circles || [])],
     getWallOccluders,
     groundYAt,
     indoorZoneAt,
@@ -1318,7 +1384,8 @@ export function buildCourtyardWorld(renderer, scene, { lowPower = false, reduced
       activities.update(time, reduced, mouthPos, fx);
     },
     spawnFootSplash(x, z, scale = .65, time = courtyardUniforms.time.value) {
-      if (indoorZoneAt(x, z)) return; // Completely dry inside all 3 courtyard buildings & gatehouse!
+      const zone = indoorZoneAt(x, z);
+      if (zone && zone !== 'sanctuary') return; // Completely dry inside all 3 roofed buildings & gatehouse!
       if (weatherMix < .15) return;
       fx.spawnSplash(x, .01, z, scale, time);
     },

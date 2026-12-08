@@ -1,74 +1,268 @@
 import * as THREE from '../lib/pet/three.module.js';
-import { groundYAt, indoorZoneAt } from './courtyard-world.js';
+import { groundYAt } from './courtyard-world.js';
 
 const smooth = u => u * u * u * (u * (u * 6 - 15) + 10);
+const smoothstep = (e0, e1, x) => {
+  const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
 
-const INDOOR_OFFSETS = {
-  hall: new THREE.Vector3(.45, 1.18, 2.45),
-  east: new THREE.Vector3(-.38, .96, 1.92),
-  west: new THREE.Vector3(.42, .96, 1.85)
+// Close-up hero framing by default so the robot puppy fills the screen prominently (user can scroll out freely!)
+const HERO_OFFSETS = {
+  desktop: new THREE.Vector3(-.36, .48, 1.38),
+  mobile: new THREE.Vector3(-.30, .50, 1.48)
 };
 
-// Camera-safe interior boxes (inset from walls & below ceiling beams) so small-room cameras never clip outside.
+const INDOOR_OFFSETS = {
+  hall: new THREE.Vector3(.30, .46, 1.24),
+  east: new THREE.Vector3(-.28, .44, 1.18),
+  west: new THREE.Vector3(.28, .44, 1.18),
+  sanctuary: new THREE.Vector3(.32, .48, 1.28)
+};
+
+// Exact camera room bounds matching the interior door planes (porch z=-6.0..-5.0 is OUTDOORS!).
+// Each room lists its real doorway portals so walking through an open door glides smoothly with ZERO flips or snaps,
+// while once inside a room the camera stays cleanly contained inside that room!
 const ROOM_VOLUMES = {
   hall: {
-    minX: -12.05, maxX: 4.05, minY: .88, maxY: 3.48, minZ: -12.48, maxZ: -6.32,
-    isOpen: (face, x, y, z) => face === 'maxZ' && x > -3.55 && x < .05 && y > .72 && y < 3.25
-  },
-  study: {
-    minX: -12.05, maxX: -8.32, minY: .88, maxY: 3.45, minZ: -12.48, maxZ: -6.32
+    minX: -12.30, maxX: 4.30, minY: .64, maxY: 3.56, minZ: -12.78, maxZ: -6.16,
+    portals: [
+      { side: 'maxZ', plane: -6.0, spanAxis: 'x', min: -3.72, max: .22, maxY: 3.48, doorId: 'hallFront' },
+      { side: 'minZ', plane: -13.0, spanAxis: 'x', min: -10.56, max: -9.42, maxY: 2.54, doorId: 'hallBack' }
+    ]
   },
   east: {
-    minX: 4.82, maxX: 9.05, minY: .76, maxY: 2.86, minZ: -4.78, maxZ: 4.08
+    minX: 4.66, maxX: 9.28, minY: .54, maxY: 3.00, minZ: -4.98, maxZ: 4.28,
+    portals: [
+      { side: 'minX', plane: 4.5, spanAxis: 'z', min: .70, max: 3.40, maxY: 2.96, doorId: 'east' },
+      { side: 'maxX', plane: 9.5, spanAxis: 'z', min: -4.48, max: -3.52, maxY: 2.34, doorId: 'eastSide' }
+    ]
   },
   west: {
-    minX: -12.52, maxX: -8.32, minY: .76, maxY: 2.75, minZ: -4.78, maxZ: 3.62
+    minX: -12.74, maxX: -8.16, minY: .54, maxY: 2.86, minZ: -4.98, maxZ: 3.78,
+    portals: [
+      { side: 'maxX', plane: -8.0, spanAxis: 'z', min: -1.78, max: .58, maxY: 2.82, doorId: 'west' },
+      { side: 'minX', plane: -13.0, spanAxis: 'z', min: -1.28, max: -.22, maxY: 2.34, doorId: 'westSide' }
+    ]
+  },
+  sanctuary: {
+    minX: 4.74, maxX: 9.24, minY: .34, maxY: 16.0, minZ: -12.74, maxZ: -5.42,
+    portals: [
+      { side: 'minZ', plane: -13.0, spanAxis: 'x', min: 6.10, max: 7.90, maxY: 2.30, doorId: null }
+    ]
   }
 };
 
-function roomVolumeAt(x, z) {
-  const zone = indoorZoneAt(x, z);
-  if (!zone || zone === 'gate') return null;
-  if (zone === 'hall' && x < -8.12 && z < -9.15) return ROOM_VOLUMES.study;
-  return ROOM_VOLUMES[zone] || null;
-}
+// True architectural wall, roof & interior-partition slabs WITH REAL DOORWAY CUTOUTS!
+// Never seals open doors; closed doors are added dynamically as thin exact leaf-plane slabs.
+const WALL_SLABS = [
+  // --- Main Hall & West Study (south wall split around hallFront x=-3.75..0.25; north wall split around hallBack x=-10.60..-9.40) ---
+  { minX: -12.56, maxX: -3.76, minY: .40, maxY: 4.45, minZ: -6.16, maxZ: -5.84 },   // Hall south wall (west of door)
+  { minX: .26, maxX: 4.56, minY: .40, maxY: 4.45, minZ: -6.16, maxZ: -5.84 },       // Hall south wall (east of door)
+  { minX: -3.76, maxX: .26, minY: 3.54, maxY: 4.45, minZ: -6.16, maxZ: -5.84 },     // Hall front doorway transom/lintel
+  { minX: -12.60, maxX: -10.60, minY: .40, maxY: 5.20, minZ: -13.20, maxZ: -12.80 },// Hall north wall (west of Back Door)
+  { minX: -9.40, maxX: 4.60, minY: .40, maxY: 5.20, minZ: -13.20, maxZ: -12.80 },   // Hall north wall (east of Back Door)
+  { minX: -10.60, maxX: -9.40, minY: 2.58, maxY: 5.20, minZ: -13.20, maxZ: -12.80 },// Hall north Back Door lintel
+  { minX: -12.70, maxX: -12.30, minY: .40, maxY: 6.90, minZ: -13.20, maxZ: -5.84 }, // Hall west gable wall
+  { minX: 4.30, maxX: 4.70, minY: .40, maxY: 6.90, minZ: -13.20, maxZ: -5.84 },     // Hall east gable wall
+  { minX: -12.90, maxX: 4.90, minY: 3.74, maxY: 6.95, minZ: -13.55, maxZ: -4.65 },  // Main Hall roof & eaves
+  { minX: -8.12, maxX: -7.88, minY: .44, maxY: 3.92, minZ: -12.72, maxZ: -9.32 },   // Interior West Study lattice divider
+  { minX: .88, maxX: 2.62, minY: .44, maxY: 2.48, minZ: -11.06, maxZ: -10.14 },     // Interior 3-panel folding screen
 
-// Ray-box indoor camera pull-in so the camera never clips outside small room walls or roofs.
-function constrainIndoorPos(target, desiredPos, room) {
-  if (!room) return desiredPos;
-  const dx = desiredPos.x - target.x;
-  const dy = desiredPos.y - target.y;
-  const dz = desiredPos.z - target.z;
-  let bestT = 1.0;
+  // --- East Tea Shop (west wall split around east door z=0.68..3.42; east wall split around eastSide z=-4.50..-3.50) ---
+  { minX: 4.35, maxX: 5.14, minY: .30, maxY: 3.60, minZ: -5.22, maxZ: .68 },        // East shop west counter bar & wall
+  { minX: 4.35, maxX: 4.65, minY: .30, maxY: 3.60, minZ: 3.42, maxZ: 4.55 },        // East shop west wall (south of door)
+  { minX: 4.35, maxX: 4.65, minY: 3.00, maxY: 3.60, minZ: .68, maxZ: 3.42 },        // East shop courtyard door lintel
+  { minX: 9.30, maxX: 9.70, minY: .30, maxY: 3.60, minZ: -5.22, maxZ: -4.50 },      // East shop east wall (north of side door)
+  { minX: 9.30, maxX: 9.70, minY: .30, maxY: 3.60, minZ: -3.50, maxZ: 4.55 },       // East shop east wall (south of side door)
+  { minX: 9.30, maxX: 9.70, minY: 2.38, maxY: 3.60, minZ: -4.50, maxZ: -3.50 },     // East shop alley side door lintel
+  { minX: 4.35, maxX: 9.70, minY: .30, maxY: 5.30, minZ: -5.40, maxZ: -5.00 },      // East shop north gable wall
+  { minX: 4.35, maxX: 9.70, minY: .30, maxY: 5.30, minZ: 4.30, maxZ: 4.70 },        // East shop south gable wall
+  { minX: 4.10, maxX: 9.95, minY: 3.16, maxY: 5.35, minZ: -5.55, maxZ: 4.85 },      // East shop roof & eaves
 
-  const testPlane = (face, coord, origin, dir) => {
-    if (Math.abs(dir) < 1e-5) return;
-    const t = (coord - origin) / dir;
-    if (t <= .02 || t >= bestT) return;
-    const hx = target.x + dx * t;
-    const hy = target.y + dy * t;
-    const hz = target.z + dz * t;
-    if (room.isOpen && room.isOpen(face, hx, hy, hz)) return;
-    bestT = t;
+  // --- West Tea Kitchen (east wall split around west door z=-1.80..0.60; west wall split around westSide z=-1.30..-0.20) ---
+  { minX: -8.15, maxX: -7.85, minY: .30, maxY: 3.40, minZ: -5.22, maxZ: -1.80 },    // West kitchen east wall (north of door)
+  { minX: -8.15, maxX: -7.85, minY: .30, maxY: 3.40, minZ: .60, maxZ: 4.05 },       // West kitchen east wall (south of door)
+  { minX: -8.15, maxX: -7.85, minY: 2.86, maxY: 3.40, minZ: -1.80, maxZ: .60 },     // West kitchen courtyard door lintel
+  { minX: -13.25, maxX: -12.75, minY: .30, maxY: 3.40, minZ: -5.22, maxZ: -1.30 },  // West kitchen west wall (north of side door)
+  { minX: -13.25, maxX: -12.75, minY: .30, maxY: 3.40, minZ: -.20, maxZ: 4.05 },    // West kitchen west wall (south of side door)
+  { minX: -13.25, maxX: -12.75, minY: 2.38, maxY: 3.40, minZ: -1.30, maxZ: -.20 },  // West kitchen garden side door lintel
+  { minX: -13.25, maxX: -7.85, minY: .30, maxY: 5.00, minZ: -5.40, maxZ: -5.00 },   // West kitchen north gable wall
+  { minX: -13.25, maxX: -7.85, minY: .30, maxY: 5.00, minZ: 3.80, maxZ: 4.20 },     // West kitchen south gable wall
+  { minX: -13.45, maxX: -7.65, minY: 2.98, maxY: 5.05, minZ: -5.55, maxZ: 4.35 },   // West kitchen roof & eaves
+
+  // --- Courtyard Perimeter Brick Walls, South Gate & Sanctuary Vortex Portal ---
+  { minX: -13.25, maxX: -3.22, minY: 0, maxY: 3.22, minZ: 6.25, maxZ: 6.75 },       // South wall (west of gate)
+  { minX: -.28, maxX: 9.75, minY: 0, maxY: 3.22, minZ: 6.25, maxZ: 6.75 },          // South wall (east of gate)
+  { minX: -3.96, maxX: -3.22, minY: 0, maxY: 4.08, minZ: 6.02, maxZ: 6.98 },        // Gate west pier
+  { minX: -.28, maxX: .46, minY: 0, maxY: 4.08, minZ: 6.02, maxZ: 6.98 },           // Gate east pier
+  { minX: -4.40, maxX: .90, minY: 3.26, maxY: 5.30, minZ: 5.15, maxZ: 7.85 },       // Gate roof & overhead lintel
+  { minX: -13.25, maxX: -12.75, minY: 0, maxY: 3.22, minZ: -13.25, maxZ: -5.18 },   // West perimeter wall (north)
+  { minX: -13.25, maxX: -12.75, minY: 0, maxY: 3.22, minZ: 3.98, maxZ: 6.75 },      // West perimeter wall (south)
+  { minX: 9.25, maxX: 9.75, minY: 0, maxY: 3.22, minZ: -13.25, maxZ: -5.18 },       // East perimeter wall (north)
+  { minX: 9.25, maxX: 9.75, minY: 0, maxY: 3.22, minZ: 4.48, maxZ: 6.75 },          // East perimeter wall (south)
+  { minX: 4.48, maxX: 6.04, minY: 0, maxY: 3.22, minZ: -13.25, maxZ: -12.75 },      // Sanctuary north wall (west of portal)
+  { minX: 7.96, maxX: 9.75, minY: 0, maxY: 3.22, minZ: -13.25, maxZ: -12.75 },      // Sanctuary north wall (east of portal)
+  { minX: 6.04, maxX: 7.96, minY: 2.34, maxY: 3.22, minZ: -13.25, maxZ: -12.75 }    // Portal lintel above vortex
+];
+
+// Analytical slab intersection of segment P(t) = O + t * D (t in [0, 1]) against an AABB padded by `pad`.
+function rayBoxHit(ox, oy, oz, dx, dy, dz, b, pad = .12) {
+  const minX = b.minX - pad, maxX = b.maxX + pad;
+  const minY = b.minY - pad, maxY = b.maxY + pad;
+  const minZ = b.minZ - pad, maxZ = b.maxZ + pad;
+
+  // If ray origin is already inside this padded box, ignore it so we don't snap to t = 0
+  if (ox > minX && ox < maxX && oy > minY && oy < maxY && oz > minZ && oz < maxZ) return null;
+
+  let tmin = 0;
+  let tmax = 1;
+
+  const clip = (o, d, lo, hi) => {
+    if (Math.abs(d) < 1e-6) return o >= lo && o <= hi;
+    let t1 = (lo - o) / d;
+    let t2 = (hi - o) / d;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    if (t1 > tmin) tmin = t1;
+    if (t2 < tmax) tmax = t2;
+    return tmin <= tmax;
   };
 
-  if (dx < 0 && desiredPos.x < room.minX) testPlane('minX', room.minX, target.x, dx);
-  if (dx > 0 && desiredPos.x > room.maxX) testPlane('maxX', room.maxX, target.x, dx);
-  if (dy < 0 && desiredPos.y < room.minY) testPlane('minY', room.minY, target.y, dy);
-  if (dy > 0 && desiredPos.y > room.maxY) testPlane('maxY', room.maxY, target.y, dy);
-  if (dz < 0 && desiredPos.z < room.minZ) testPlane('minZ', room.minZ, target.z, dz);
-  if (dz > 0 && desiredPos.z > room.maxZ) testPlane('maxZ', room.maxZ, target.z, dz);
+  if (!clip(ox, dx, minX, maxX)) return null;
+  if (!clip(oy, dy, minY, maxY)) return null;
+  if (!clip(oz, dz, minZ, maxZ)) return null;
+  if (tmin <= .005 || tmin > 1) return null;
+  return tmin;
+}
 
-  if (bestT < 1.0) {
-    const safeT = Math.max(.26, bestT - .02);
-    desiredPos.set(
-      target.x + dx * safeT,
-      target.y + dy * safeT,
-      target.z + dz * safeT
-    );
+// Strict interior room detector using the actual doorway planes (excludes the open-air Main Hall front porch!).
+function getCameraRoomKey(x, z) {
+  if (x >= -12.48 && x <= 4.48 && z >= -12.96 && z <= -6.04) return 'hall';
+  if (x >= 4.54 && x <= 9.46 && z >= -5.18 && z <= 4.46) return 'east';
+  if (x >= -12.96 && x <= -8.04 && z >= -5.18 && z <= 3.96) return 'west';
+  if (x >= 4.58 && x <= 9.42 && z >= -12.96 && z <= -5.24) return 'sanctuary';
+  return null;
+}
+
+function isPortalOpen(portal, doors) {
+  if (!portal.doorId) return true; // Sanctuary Cyber Vortex portal is always open
+  const d = doors?.[portal.doorId];
+  return !!(d && d.isOpen && d.mix >= .72);
+}
+
+// Intersect ray with all solid architectural wall slabs + any currently closed doors.
+function raycastWorldSlabs(ox, oy, oz, dx, dy, dz, doors, pad = .12) {
+  let bestT = 1.0;
+  for (let i = 0; i < WALL_SLABS.length; i++) {
+    const t = rayBoxHit(ox, oy, oz, dx, dy, dz, WALL_SLABS[i], pad);
+    if (t !== null && t < bestT) bestT = t;
   }
-  return desiredPos;
+  if (doors) {
+    for (const d of Object.values(doors)) {
+      if (!d || (d.isOpen && d.mix >= .72) || !d.blockBox) continue;
+      const [x0, x1, z0, z1] = d.blockBox;
+      const t = rayBoxHit(ox, oy, oz, dx, dy, dz, { minX: x0, maxX: x1, minY: 0, maxY: 3.35, minZ: z0, maxZ: z1 }, .10);
+      if (t !== null && t < bestT) bestT = t;
+    }
+  }
+  return bestT;
+}
+
+// Compute the ceiling/roof height directly above (x, z) so upward wall-slide never pokes into a roof/ceiling.
+function ceilingLimitAt(x, z, roomKey) {
+  if (roomKey && ROOM_VOLUMES[roomKey]) return ROOM_VOLUMES[roomKey].maxY;
+  // Under Main Hall front porch eave
+  if (x >= -12.9 && x <= 4.9 && z >= -6.1 && z <= -4.6) return 3.60;
+  // Under South Gate roof
+  if (x >= -4.4 && x <= .9 && z >= 5.15 && z <= 7.85) return 3.12;
+  return 16.0;
+}
+
+// Unified follow-camera constraint:
+// Computes the wall/room-safe camera distance along the ray `target -> rigPos` plus ceiling cap,
+// leaving smooth distance damping to RoomCamera._armDist so doorways NEVER teleport or flip 180°!
+function computeSafeArmDistance(target, rigPos, pupPos, doors) {
+  const ox = target.x, oy = target.y, oz = target.z;
+  const dx = rigPos.x - ox;
+  const dy = rigPos.y - oy;
+  const dz = rigPos.z - oz;
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist < 1e-4) {
+    return { dist: 0, safeDist: 0, roomLimitDist: 0, hitWall: false, roomKey: null, nearOpenDoor: false };
+  }
+
+  // Pass 1: Real 3D walls, roofs, partitions & closed doors (always open through open doorways!)
+  const slabT = raycastWorldSlabs(ox, oy, oz, dx, dy, dz, doors, .12);
+
+  // Pass 2: Room containment with C1-continuous open-doorway threshold glide
+  const roomKey = getCameraRoomKey(pupPos.x, pupPos.z);
+  let roomT = 1.0;
+  let nearOpenDoor = false;
+  if (roomKey) {
+    const room = ROOM_VOLUMES[roomKey];
+    for (let i = 0; i < room.portals.length; i++) {
+      const p = room.portals[i];
+      if (!isPortalOpen(p, doors)) continue;
+      const pupDepth = Math.abs((p.spanAxis === 'x' ? pupPos.z : pupPos.x) - p.plane);
+      const pupSpan = (p.spanAxis === 'x' ? pupPos.x : pupPos.z);
+      if (pupDepth < 1.25 && pupSpan >= p.min - .55 && pupSpan <= p.max + .55) {
+        nearOpenDoor = true;
+        break;
+      }
+    }
+
+    const clipRoomFace = (side, coord, origin, dir, isMax) => {
+      // ONLY clip when origin is strictly on the interior side of this plane & ray heads outward -> 180° flip is IMPOSSIBLE!
+      if (isMax) {
+        if (origin >= coord || dir <= 1e-5) return;
+      } else {
+        if (origin <= coord || dir >= -1e-5) return;
+      }
+      const tPlane = (coord - origin) / dir;
+      if (tPlane <= .005 || tPlane >= roomT) return;
+
+      // Check if an OPEN doorway portal lies on this wall face and the ray actually goes through the open doorway!
+      for (let i = 0; i < room.portals.length; i++) {
+        const p = room.portals[i];
+        if (p.side !== side || !isPortalOpen(p, doors)) continue;
+        const tDoor = (p.plane - origin) / dir;
+        if (tDoor <= 0) continue;
+        const hitSpan = (p.spanAxis === 'x' ? ox + dx * tDoor : oz + dz * tDoor);
+        const hitY = oy + dy * tDoor;
+        if (hitSpan >= p.min + .08 && hitSpan <= p.max - .08 && hitY <= p.maxY - .08) {
+          // Ray goes cleanly through an open doorway!
+          // At the exact doorway plane (depth = 0), match outdoor behavior identically (zero snap at ANY zoom!),
+          // then smoothly glide the doorway containment plane inward to `coord` as the puppy walks 0..1.75m inside.
+          const depth = Math.abs((p.spanAxis === 'x' ? oz : ox) - p.plane);
+          const fade = 1 - smoothstep(.04, 1.75, depth);
+          if (fade > 1e-4) {
+            const maxSpan = Math.max(1.85, dist + .25);
+            const softCoord = coord + (isMax ? fade * maxSpan : -fade * maxSpan);
+            const tSoft = (softCoord - origin) / dir;
+            if (tSoft > .005 && tSoft < roomT) roomT = tSoft;
+            return;
+          }
+        }
+      }
+      roomT = tPlane;
+    };
+
+    clipRoomFace('minX', room.minX, ox, dx, false);
+    clipRoomFace('maxX', room.maxX, ox, dx, true);
+    clipRoomFace('minZ', room.minZ, oz, dz, false);
+    clipRoomFace('maxZ', room.maxZ, oz, dz, true);
+    if (oy < room.maxY && dy > 1e-5) {
+      const tTop = (room.maxY - oy) / dy;
+      if (tTop > .005 && tTop < roomT) roomT = tTop;
+    }
+  }
+
+  const bestT = Math.min(slabT, roomT);
+  const hitWall = bestT < 1.0;
+  const safeDist = hitWall ? Math.max(.28, (bestT - .015) * dist) : dist;
+  const roomLimitDist = roomT < 1.0 ? Math.max(.28, (roomT - .015) * dist) : dist;
+  return { dist, safeDist, roomLimitDist, hitWall, roomKey, nearOpenDoor };
 }
 
 export class RoomCamera {
@@ -81,6 +275,8 @@ export class RoomCamera {
     this.userAdjusted = false;
     this.lookAhead = new THREE.Vector3();
     this._desiredPos = new THREE.Vector3();
+    this._lastRoomKey = null;
+    this._armDist = null;
   }
 
   flush() {
@@ -134,25 +330,27 @@ export class RoomCamera {
     }
   }
 
-  // Default balanced courtyard view (or follow-puppy close view when followPet is enabled)
+  _heroOffsetFor(pupPos) {
+    const zone = getCameraRoomKey(pupPos.x, pupPos.z);
+    if (zone && INDOOR_OFFSETS[zone]) return INDOOR_OFFSETS[zone].clone();
+    return (this.pet.mobile ? HERO_OFFSETS.mobile : HERO_OFFSETS.desktop).clone();
+  }
+
+  // Default hero close-up view (puppy prominently large; user can zoom out freely!)
   reset(snap = false) {
     const pet = this.pet;
     pet.skyView = false;
     pet.controls.autoRotate = false;
-    pet.controls.maxPolarAngle = Math.PI / 2 - .04;
+    pet.controls.maxPolarAngle = Math.PI / 2 - .03;
     this.item = null;
     this.userAdjusted = false;
     this.lookAhead.set(0, 0, 0);
     const pupPos = pet.cat.root.position;
-    const zone = indoorZoneAt(pupPos.x, pupPos.z);
     const target = pet.followPet
-      ? new THREE.Vector3(pupPos.x, pupPos.y + .48, pupPos.z)
+      ? new THREE.Vector3(pupPos.x, pupPos.y + .28, pupPos.z)
       : new THREE.Vector3(-1.4, 1.35, .6);
-    const followBase = (zone && INDOOR_OFFSETS[zone])
-      ? INDOOR_OFFSETS[zone].clone()
-      : new THREE.Vector3(...(pet.mobile ? [-.6, 2.35, 4.7] : [-.85, 2.2, 4.35]));
     const offset = pet.followPet
-      ? followBase
+      ? this._heroOffsetFor(pupPos)
       : new THREE.Vector3(...(pet.mobile ? [5.8, 5.6, 11.4] : [6.2, 5.2, 10.6]));
     this.transition(target, offset, pet.followPet ? 'follow' : 'free', snap);
     const skyBtn = pet.host.querySelector('[data-action="sky"]');
@@ -160,12 +358,12 @@ export class RoomCamera {
     pet.updateHUD();
   }
 
-  // Sweeping diorama vista overlooking the entire Rainy Cyberpunk Courtyard
+  // Sweeping diorama vista overlooking the entire Rainy Cyberpunk Courtyard (free wall pass-through!)
   stars() {
     const pet = this.pet;
     pet.skyView = true;
     pet.controls.autoRotate = false;
-    pet.controls.maxPolarAngle = Math.PI / 2 - .06;
+    pet.controls.maxPolarAngle = Math.PI / 2 - .05;
     this.item = null;
     const target = new THREE.Vector3(-.6, 1.65, 1.0);
     const offset = pet.mobile
@@ -186,7 +384,7 @@ export class RoomCamera {
     const maxBlend = pet.followPet ? .16 : .34;
     const focusBlend = THREE.MathUtils.clamp(1 - (dist - 1.4) / 2.8, 0, maxBlend);
     const target = p.clone().lerp(focus, focusBlend);
-    target.y = THREE.MathUtils.lerp(p.y + .48, Math.max(p.y + .48, Math.min(1.9, focus.y * .42 + .42)), maxBlend > 0 ? focusBlend / maxBlend : 0);
+    target.y = THREE.MathUtils.lerp(p.y + .34, Math.max(p.y + .34, Math.min(1.65, focus.y * .40 + .34)), maxBlend > 0 ? focusBlend / maxBlend : 0);
     return target;
   }
 
@@ -194,10 +392,10 @@ export class RoomCamera {
     const pet = this.pet;
     pet.skyView = false;
     pet.controls.autoRotate = false;
-    pet.controls.maxPolarAngle = Math.PI / 2 - .04;
+    pet.controls.maxPolarAngle = Math.PI / 2 - .03;
     const skyBtn = pet.host.querySelector('[data-action="sky"]');
     if (skyBtn) skyBtn.setAttribute('aria-pressed', 'false');
-    // If user manually rotated while followPet is locked, keep their viewing angle & stay locked on the puppy!
+    // If user manually rotated/zoomed while followPet is locked, preserve their viewing angle!
     if (pet.followPet && this.userAdjusted) {
       this.item = null;
       this.mode = 'follow';
@@ -208,13 +406,13 @@ export class RoomCamera {
 
     let offset;
     if (item.cameraOffset) {
-      offset = item.cameraOffset.clone();
-      if (pet.mobile) offset.multiplyScalar(1.12);
+      offset = item.cameraOffset.clone().multiplyScalar(pet.followPet ? .72 : 1.0);
+      if (pet.mobile) offset.multiplyScalar(1.1);
     } else {
       const focus = item.focus || item.target;
       const outward = (item.approach || item.preferred).clone().sub(focus).setY(0);
       if (outward.lengthSq() < .1) outward.copy(this.rig.position).sub(pet.controls.target).setY(0);
-      outward.normalize().multiplyScalar(pet.mobile ? 4.4 : 3.9).add(new THREE.Vector3(.5, 1.9, 0));
+      outward.normalize().multiplyScalar(pet.mobile ? 2.6 : 2.2).add(new THREE.Vector3(.35, 1.05, 0));
       offset = outward;
     }
     this.transition(this.activityTarget(item), offset, 'activity');
@@ -238,23 +436,14 @@ export class RoomCamera {
       return;
     }
     this.pet.skyView = false;
-    this.pet.controls.maxPolarAngle = Math.PI / 2 - .04;
+    this.pet.controls.maxPolarAngle = Math.PI / 2 - .03;
     this.pet.controls.autoRotate = false;
     const skyBtn = this.pet.host.querySelector('[data-action="sky"]');
     if (skyBtn) skyBtn.setAttribute('aria-pressed', 'false');
     this.item = null;
     const p = this.pet.cat.root.position;
-    const zone = indoorZoneAt(p.x, p.z);
-    const offset = this.rig.position.clone().sub(this.pet.controls.target);
-    const dist = offset.length();
-    if (zone && INDOOR_OFFSETS[zone]) {
-      offset.copy(INDOOR_OFFSETS[zone]);
-    } else if (dist > 7.5 || dist < 2.2) {
-      offset.set(...(this.pet.mobile ? [-.6, 2.35, 4.7] : [-.85, 2.2, 4.35]));
-    } else if (offset.y < 1.1) {
-      offset.y = 2.05;
-    }
-    this.transition(new THREE.Vector3(p.x, p.y + .48, p.z), offset, 'follow');
+    const offset = this._heroOffsetFor(p);
+    this.transition(new THREE.Vector3(p.x, p.y + .28, p.z), offset, 'follow');
     this.pet.updateHUD();
   }
 
@@ -268,9 +457,9 @@ export class RoomCamera {
       const shot = this.flight;
       if (this.mode === 'activity' && this.item) shot.target.copy(this.activityTarget(this.item));
       if (this.mode === 'follow') {
-        shot.target.set(pet.cat.root.position.x, pet.cat.root.position.y + .48, pet.cat.root.position.z);
+        shot.target.set(pet.cat.root.position.x, pet.cat.root.position.y + .28, pet.cat.root.position.z);
       }
-      const u = pet.reduced ? 1 : THREE.MathUtils.clamp((pet.time - shot.start) / .85, 0, 1);
+      const u = pet.reduced ? 1 : THREE.MathUtils.clamp((pet.time - shot.start) / .80, 0, 1);
       const ease = smooth(u);
       const orbit = new THREE.Spherical(
         THREE.MathUtils.lerp(shot.from.radius, shot.to.radius, ease),
@@ -288,34 +477,27 @@ export class RoomCamera {
       } else {
         const targetAhead = this.dragging
           ? new THREE.Vector3(0, 0, 0)
-          : pet.moveVelocity.clone().multiplyScalar(.09).clampLength(0, .16);
-        this.lookAhead.lerp(targetAhead, 1 - Math.exp(-dt * 7));
-        desired = new THREE.Vector3(p.x, p.y + .48, p.z).add(this.lookAhead);
+          : pet.moveVelocity.clone().multiplyScalar(.07).clampLength(0, .12);
+        this.lookAhead.lerp(targetAhead, 1 - Math.exp(-dt * 8));
+        desired = new THREE.Vector3(p.x, p.y + .28, p.z).add(this.lookAhead);
       }
       // Ultra-tight tracking even while dragging the mouse so orbit stays centered on the walking puppy!
-      const followRate = this.mode === 'follow' ? (this.dragging ? 24 : 18) : 12;
+      const followRate = this.mode === 'follow' ? (this.dragging ? 26 : 19) : 12;
       const alpha = pet.reduced ? 1 : 1 - Math.exp(-dt * followRate);
       const delta = desired.sub(controls.target).multiplyScalar(alpha);
       controls.target.add(delta);
       this.rig.position.add(delta);
 
-      // Gentle indoor framing assist without fighting the user's manually dragged orbit angle
+      // Gentle indoor ceiling pitch assist when user zoomed high up before puppy walked indoors
       if (this.mode === 'follow' && !this.dragging) {
-        const zone = indoorZoneAt(p.x, p.z);
-        const curOff = this.rig.position.clone().sub(controls.target);
-        if (!this.userAdjusted) {
-          if (zone && INDOOR_OFFSETS[zone]) {
-            const ideal = INDOOR_OFFSETS[zone];
-            curOff.lerp(ideal, 1 - Math.exp(-dt * 2.8));
-            this.rig.position.copy(controls.target).add(curOff);
-          } else if (curOff.length() < 3.4) {
-            curOff.setLength(THREE.MathUtils.lerp(curOff.length(), 4.35, 1 - Math.exp(-dt * 1.8)));
+        const roomKey = getCameraRoomKey(p.x, p.z);
+        if (roomKey && roomKey !== 'sanctuary') {
+          const room = ROOM_VOLUMES[roomKey];
+          const curOff = this.rig.position.clone().sub(controls.target);
+          if (this.rig.position.y > room.maxY) {
+            curOff.y = THREE.MathUtils.lerp(curOff.y, Math.max(.35, room.maxY - controls.target.y - .15), 1 - Math.exp(-dt * 3.5));
             this.rig.position.copy(controls.target).add(curOff);
           }
-        } else if (zone && INDOOR_OFFSETS[zone] && this.rig.position.y > 2.75) {
-          // Only dip gently beneath the ceiling if the puppy walks indoors while user zoomed high up
-          curOff.y = THREE.MathUtils.lerp(curOff.y, Math.min(curOff.y, 1.35), 1 - Math.exp(-dt * 3.0));
-          this.rig.position.copy(controls.target).add(curOff);
         }
       }
     }
@@ -323,11 +505,12 @@ export class RoomCamera {
     // Allow full outer exploration and smooth tracking when puppy tumbles off the diorama edge
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -17.4, 17.4);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -17.4, 17.4);
-    controls.target.y = THREE.MathUtils.clamp(controls.target.y, pet.falling ? -2.8 : .25, 6.5);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, pet.falling ? -2.8 : .22, 6.5);
 
-    // Allow closer zoom inside small rooms so camera stays comfortably within walls
-    const activeRoom = !pet.skyView ? roomVolumeAt(controls.target.x, controls.target.z) : null;
-    controls.minDistance = activeRoom ? 1.2 : 2.2;
+    // Close-up zoom allowed everywhere so default hero framing (~1.3m) and small rooms feel intimate & responsive!
+    const followConstrained = pet.followPet && !pet.skyView;
+    controls.minDistance = followConstrained ? .78 : 1.4;
+    controls.maxDistance = 38;
 
     controls.dampingFactor = 1 - Math.exp(-dt * 9);
     controls.update(dt);
@@ -339,32 +522,78 @@ export class RoomCamera {
     const fov = pet.skyView
       ? (pet.mobile ? 52 : 44)
       : pet.camera.aspect < .8
-        ? 54
+        ? 52
         : pet.camera.aspect > 1.8
-          ? 44
-          : 48;
+          ? 43
+          : 46;
     pet.camera.fov = snap || pet.reduced ? fov : THREE.MathUtils.damp(pet.camera.fov, fov, 5.5, dt);
     pet.camera.updateProjectionMatrix();
     this.rig.fov = pet.camera.fov;
     this.rig.aspect = pet.camera.aspect;
     this.rig.updateProjectionMatrix();
 
-    // Prevent camera from dipping below ground/plinth OR clipping outside small indoor rooms
     const desiredPos = this._desiredPos.copy(this.rig.position);
-    const room = !pet.skyView ? roomVolumeAt(pet.controls.target.x, pet.controls.target.z) : null;
-    if (room) {
-      constrainIndoorPos(pet.controls.target, desiredPos, room);
+    const followConstrained = pet.followPet && !pet.skyView;
+    const tgt = pet.controls.target;
+
+    if (followConstrained) {
+      // Spring-arm wall/room raycast + smooth distance damping:
+      // Zero 1-frame doorjamb teleports, zero 180° flips, strict room containment once inside!
+      const pupPos = pet.cat.root.position;
+      const res = computeSafeArmDistance(tgt, this.rig.position, pupPos, pet.world?.doors);
+      this._lastRoomKey = res.roomKey;
+
+      if (res.dist > 1e-4) {
+        if (snap || !this.initialized || pet.reduced || this._armDist === null) {
+          this._armDist = res.safeDist;
+        } else {
+          const diff = res.safeDist - this._armDist;
+          if (diff < 0) {
+            // Pull in smoothly with velocity cap (~9.5 m/s -> <=0.16m/frame) so doorjamb corners NEVER snap!
+            const step = Math.min(-diff, Math.max(-diff * (1 - Math.exp(-dt * 14)), 0), (this.dragging ? 11.5 : 9.2) * dt);
+            this._armDist -= step;
+          } else {
+            // Glide smoothly back out once past the wall/doorway
+            const step = Math.min(diff, diff * (1 - Math.exp(-dt * 7.5)), 6.5 * dt);
+            this._armDist += step;
+          }
+          // Strictly contain inside enclosing room walls during live orbit or once safely inside a room!
+          if (res.roomKey && (this.dragging || !res.nearOpenDoor)) {
+            this._armDist = Math.min(this._armDist, res.roomLimitDist);
+          }
+        }
+        const scale = Math.min(1, this._armDist / res.dist);
+        const nx = tgt.x + (this.rig.position.x - tgt.x) * scale;
+        let ny = tgt.y + (this.rig.position.y - tgt.y) * scale;
+        const nz = tgt.z + (this.rig.position.z - tgt.z) * scale;
+
+        // C1-continuous anti-head-clipping upward glide when a close wall pulls camera within 0.72m
+        if (this._armDist < .72) {
+          const liftBlend = smoothstep(.72, .34, this._armDist);
+          const horiz2 = (nx - tgt.x) * (nx - tgt.x) + (nz - tgt.z) * (nz - tgt.z);
+          const neededDy = Math.sqrt(Math.max(0, .72 * .72 - horiz2));
+          const maxCeil = ceilingLimitAt(nx, nz, res.roomKey);
+          const targetY = Math.min(maxCeil, tgt.y + neededDy);
+          if (targetY > ny) ny = THREE.MathUtils.lerp(ny, targetY, liftBlend);
+        }
+        desiredPos.set(nx, ny, nz);
+      }
+    } else {
+      this._lastRoomKey = null;
+      this._armDist = this.rig.position.distanceTo(tgt);
     }
+
+    // Prevent camera from dipping below ground/plinth in all modes
     const onPlinth = Math.abs(desiredPos.x) <= 16.05 && Math.abs(desiredPos.z) <= 16.05;
-    const minY = onPlinth ? groundYAt(desiredPos.x, desiredPos.z) + .42 : -2.2;
+    const minY = onPlinth ? groundYAt(desiredPos.x, desiredPos.z) + .24 : -2.2;
     if (desiredPos.y < minY) desiredPos.y = minY;
 
     if (!snap && this.initialized && !pet.reduced) {
-      pet.camera.position.lerp(desiredPos, 1 - Math.exp(-dt * 24));
+      pet.camera.position.lerp(desiredPos, 1 - Math.exp(-dt * 18));
     } else {
       pet.camera.position.copy(desiredPos);
     }
-    pet.camera.lookAt(pet.controls.target);
+    pet.camera.lookAt(tgt);
     this.previous.copy(pet.camera.position);
     this.initialized = true;
   }

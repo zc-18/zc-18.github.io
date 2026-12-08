@@ -75,7 +75,16 @@ function buildInteractiveDoor(ctx, cfg) {
     disposables.push(hitGeo, hitMat);
     ctx.doorHitMeshes.push(hitMesh);
     leafGroups.push(grp);
-    leafSpecs.push({ grp, openRy: lf.openRy, closedRy: lf.closedRy, sign: idx === 0 ? -1 : 1 });
+    leafSpecs.push({
+      grp,
+      x: lf.x,
+      z: lf.z,
+      leafW: lf.leafW,
+      halfThick: .040,
+      openRy: lf.openRy,
+      closedRy: lf.closedRy,
+      sign: idx === 0 ? -1 : 1
+    });
   }
 
   const ctrl = {
@@ -91,6 +100,36 @@ function buildInteractiveDoor(ctx, cfg) {
     approachIn: new THREE.Vector3(...approachIn),
     blockBox: blockBox || null,
     leafGroups,
+    leafSpecs,
+    // Always returns live solid collision shapes:
+    // - Closed/swinging threshold box when not fully open (zero pass-through!)
+    // - Individual rotating wooden door-leaf capsules at ALL times (even when open!)
+    getDynamicShapes(out = []) {
+      if ((!this.isOpen || this.mix < .88) && this.blockBox) {
+        out.push({
+          type: 'box',
+          minX: this.blockBox[0],
+          maxX: this.blockBox[1],
+          minZ: this.blockBox[2],
+          maxZ: this.blockBox[3]
+        });
+      }
+      for (let i = 0; i < this.leafSpecs.length; i++) {
+        const sp = this.leafSpecs[i];
+        const ry = sp.grp.rotation.y;
+        const x1 = sp.x + sp.leafW * Math.cos(ry);
+        const z1 = sp.z - sp.leafW * Math.sin(ry);
+        out.push({
+          type: 'segment',
+          x0: sp.x,
+          z0: sp.z,
+          x1,
+          z1,
+          r: sp.halfThick
+        });
+      }
+      return out;
+    },
     setOpen(flag) {
       this.isOpen = Boolean(flag);
       return this.isOpen;
@@ -101,6 +140,11 @@ function buildInteractiveDoor(ctx, cfg) {
     }
   };
   ctx.doors[id] = ctrl;
+
+  // Set exact initial leaf angles immediately so frame-0 collision matches visuals!
+  for (const sp of leafSpecs) {
+    sp.grp.rotation.y = defaultOpen ? sp.openRy : sp.closedRy;
+  }
 
   const phaseOffset = id.length * .73 + (id.charCodeAt(0) % 5) * .61;
   anim.push((t, dt, sw) => {
@@ -335,9 +379,9 @@ export function buildOuterWallsAndGate(ctx) {
     shortLabel: '正门',
     axis: 'z',
     center: [gx, .12, gz],
-    approachOut: [gx, 0, gz + 1.48],
-    approachIn: [gx, 0, gz - 1.25],
-    blockBox: [gx - 1.55, gx + 1.55, gz - .34, gz + .34],
+    approachOut: [gx, 0, gz + 1.56],
+    approachIn: [gx + .22, 0, gz - 1.56],
+    blockBox: [gx - 1.50, gx + 1.50, gz - .20, gz - .02],
     leaves: [
       { x: gx - 1.38, y: .12, z: gz - .12, leafW, leafH, openRy: 1.66, closedRy: 0, doorOpt, extra: g => attachFu(g, false) },
       { x: gx + 1.38, y: .12, z: gz - .12, leafW, leafH, openRy: Math.PI - 1.66, closedRy: Math.PI, doorOpt, extra: g => attachFu(g, true) }
@@ -460,9 +504,9 @@ export function buildMainHall(ctx) {
     shortLabel: '正厅',
     axis: 'z',
     center: [-1.75, fl, z1 - .10],
-    approachOut: [-1.75, fl, z1 + .62],
-    approachIn: [-1.75, fl, z1 - 1.05],
-    blockBox: [-3.82, .32, z1 - .32, z1 + .28],
+    approachOut: [-1.75, fl, z1 + .66],
+    approachIn: [-1.75, fl, z1 - 1.15],
+    blockBox: [-3.78, .28, z1 - .20, z1 - .02],
     leaves: [
       { x: hingeL, y: fl, z: z1 - .12, leafW: dW, leafH: dH, openRy: 1.58, closedRy: 0, doorOpt: dOpt },
       { x: hingeR, y: fl, z: z1 - .12, leafW: dW, leafH: dH, openRy: Math.PI - 1.58, closedRy: Math.PI, doorOpt: dOpt }
@@ -525,12 +569,12 @@ export function buildMainHall(ctx) {
     shortLabel: '北后门',
     axis: 'z',
     center: [backDoorCx, fl, z0],
-    approachOut: [backDoorCx, 0, z0 - 1.55],
-    approachIn: [backDoorCx, fl, z0 + .95],
-    blockBox: [backDoorX - .14, backDoorX + 1.32, z0 - .34, z0 + .34],
+    approachOut: [backDoorCx, 0, z0 - 1.62],
+    approachIn: [backDoorCx, fl, z0 + 1.02],
+    blockBox: [backDoorX - .10, backDoorX + 1.28, z0 - .26, z0 - .08],
     leaves: [{
       x: backDoorX, y: fl, z: z0 - .18, leafW: 1.18, leafH: 2.18,
-      openRy: 1.42, closedRy: 0,
+      openRy: Math.PI / 2 + .14, closedRy: 0,
       doorOpt: { color: 7028524, panel: 1, cols: 2, rows: 3, paper: true, stud: false }
     }]
   });
@@ -744,9 +788,9 @@ export function buildEastTeaShop(ctx) {
     shortLabel: '东厢门',
     axis: 'x',
     center: [x0 + .12, fl, z0 + 7.25],
-    approachOut: [x0 - .78, .12, z0 + 7.25],
-    approachIn: [x0 + .92, .34, z0 + 7.25],
-    blockBox: [x0 - .16, x0 + .42, z0 + 5.82, z0 + 8.68],
+    approachOut: [x0 - .82, .12, z0 + 7.25],
+    approachIn: [x0 + .98, .34, z0 + 7.25],
+    blockBox: [x0 + .03, x0 + .21, z0 + 5.84, z0 + 8.66],
     leaves: [
       { x: x0 + .12, y: fl, z: z0 + 5.92, leafW: 1.32, leafH: 2.70, openRy: -.04, closedRy: -Math.PI / 2, doorOpt },
       { x: x0 + .12, y: fl, z: z0 + 8.58, leafW: 1.32, leafH: 2.70, openRy: .06, closedRy: Math.PI / 2, doorOpt }
@@ -774,9 +818,9 @@ export function buildEastTeaShop(ctx) {
     shortLabel: '东侧门',
     axis: 'x',
     center: [x1, fl, eastSideCz],
-    approachOut: [x1 + 1.15, 0, eastSideCz],
-    approachIn: [x1 - .86, .34, eastSideCz],
-    blockBox: [x1 - .32, x1 + .32, z0 + .60, z0 + 1.80],
+    approachOut: [x1 + 1.22, 0, eastSideCz],
+    approachIn: [x1 - .92, .34, eastSideCz],
+    blockBox: [x1 + .09, x1 + .27, z0 + .64, z0 + 1.76],
     leaves: [{
       x: x1 + .18, y: fl, z: z0 + .72, leafW: .98, leafH: 2.08,
       openRy: .24, closedRy: -Math.PI / 2,
@@ -993,9 +1037,9 @@ export function buildWestTeaKitchen(ctx) {
     shortLabel: '西厢门',
     axis: 'x',
     center: [x1 - .12, fl, -.60],
-    approachOut: [x1 + .78, .12, -.60],
-    approachIn: [x1 - .92, .34, -.60],
-    blockBox: [x1 - .42, x1 + .16, -1.84, .64],
+    approachOut: [x1 + .82, .12, -.60],
+    approachIn: [x1 - .98, .34, -.60],
+    blockBox: [x1 - .21, x1 - .03, -1.84, .64],
     leaves: [
       { x: x1 - .12, y: fl, z: -1.76, leafW: 1.15, leafH: 2.54, openRy: -Math.PI + .05, closedRy: -Math.PI / 2, doorOpt: { color: 7025445, panel: .85, cols: 3, rows: 4, paper: true, stud: false } },
       { x: x1 - .12, y: fl, z: .56, leafW: 1.15, leafH: 2.54, openRy: Math.PI - .05, closedRy: Math.PI / 2, doorOpt: { color: 7025445, panel: .85, cols: 3, rows: 4, paper: true, stud: false } }
@@ -1025,9 +1069,9 @@ export function buildWestTeaKitchen(ctx) {
     shortLabel: '西侧门',
     axis: 'x',
     center: [x0, fl, westSideCz],
-    approachOut: [x0 - 1.22, 0, westSideCz],
-    approachIn: [x0 + .90, .34, westSideCz],
-    blockBox: [x0 - .34, x0 + .34, z0 + 3.80, z0 + 5.10],
+    approachOut: [x0 - 1.28, 0, westSideCz],
+    approachIn: [x0 + .96, .34, westSideCz],
+    blockBox: [x0 - .31, x0 - .13, z0 + 3.84, z0 + 5.06],
     leaves: [{
       x: x0 - .22, y: fl, z: z0 + 3.92, leafW: 1.08, leafH: 2.08,
       openRy: -Math.PI - .20, closedRy: -Math.PI / 2,

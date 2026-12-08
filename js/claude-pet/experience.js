@@ -12,6 +12,7 @@ import { RoomCamera } from './camera.js';
 
 const clamp = THREE.MathUtils.clamp;
 const BALL_RADIUS = .135;
+const AUTO_IDLE_DELAY = 30; // Wait 30s with no user control before autonomous roaming resumes
 
 const STATE_NAMES = {
   idle: '听雨发呆中',
@@ -74,8 +75,10 @@ export class PetExperience {
     this.skyView = false;
     this.night = true; // true = 雨夜听雨, false = 霁夜星灯
     this.time = 0;
+    this.lastControlTime = 0;
+    this.userControlled = false;
     this.state = 'idle';
-    this.stateUntil = 3;
+    this.stateUntil = AUTO_IDLE_DELAY;
     this.target = new THREE.Vector3(-1.75, 0, .5);
     this.moveVelocity = new THREE.Vector3();
     this.turnSpeed = 0;
@@ -132,17 +135,17 @@ export class PetExperience {
     document.body.append(this.host);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(48, 1, .2, 160);
+    this.camera = new THREE.PerspectiveCamera(46, 1, .08, 160);
     this.camera.layers.enableAll();
 
     this.controls = new OrbitControls(this.camera.clone(), canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = .075;
     this.controls.enablePan = false;
-    this.controls.minDistance = 2.6;
-    this.controls.maxDistance = 36;
-    this.controls.minPolarAngle = .28;
-    this.controls.maxPolarAngle = Math.PI / 2 - .04;
+    this.controls.minDistance = .82;
+    this.controls.maxDistance = 38;
+    this.controls.minPolarAngle = .22;
+    this.controls.maxPolarAngle = Math.PI / 2 - .03;
     this.controls.autoRotateSpeed = .42;
     this.controls.enabled = false;
 
@@ -190,15 +193,30 @@ export class PetExperience {
       lowPower: this.lowPower,
       reducedMotion: this.reduced
     });
-    this.navigation = new RoomNavigation(this.world.obstacles, this.world.groundYAt, () => {
-      const blocks = [];
-      if (this.world?.doors) {
-        for (const d of Object.values(this.world.doors)) {
-          if (d && (!d.isOpen || d.mix < .72) && d.blockBox) blocks.push(d.blockBox);
+    const doorAnchors = [
+      [7.0, -13.0], [7.0, -14.2], [7.0, -11.6]
+    ];
+    for (const d of Object.values(this.world.doors || {})) {
+      if (!d) continue;
+      if (d.center) doorAnchors.push([d.center.x, d.center.z]);
+      if (d.approachOut) doorAnchors.push([d.approachOut.x, d.approachOut.z]);
+      if (d.approachIn) doorAnchors.push([d.approachIn.x, d.approachIn.z]);
+    }
+    this.navigation = new RoomNavigation(
+      this.world.obstacles,
+      this.world.groundYAt,
+      () => {
+        const blocks = [];
+        if (this.world?.doors) {
+          for (const d of Object.values(this.world.doors)) {
+            if (d?.getDynamicShapes) d.getDynamicShapes(blocks);
+          }
         }
-      }
-      return blocks;
-    });
+        return blocks;
+      },
+      this.world.circles || [],
+      doorAnchors
+    );
     this.dock = this.world.activities.dockPos.clone();
     this.dockApproach = this.navigation.nearest(this.world.activities.dockApproach);
     this.dockRing = this.world.activities.dockRing;
@@ -321,6 +339,9 @@ export class PetExperience {
     for (const [x0, x1, z0, z1] of this.world.obstacles) {
       addBoxSolid(x0, x1, 0, 2.8, z0, z1);
     }
+    for (const c of this.world.circles || []) {
+      addBoxSolid(c.x - c.r, c.x + c.r, 0, 2.8, c.z - c.r, c.z + c.r);
+    }
     // Outer perimeter containment so ball never flies off the diorama plinth
     addBoxSolid(COURTYARD_BOUNDS.minX - 1, COURTYARD_BOUNDS.minX, 0, 4, COURTYARD_BOUNDS.minZ - 1, COURTYARD_BOUNDS.maxZ + 1);
     addBoxSolid(COURTYARD_BOUNDS.maxX, COURTYARD_BOUNDS.maxX + 1, 0, 4, COURTYARD_BOUNDS.minZ - 1, COURTYARD_BOUNDS.maxZ + 1);
@@ -359,9 +380,18 @@ export class PetExperience {
       const activeSolids = this.ballSolids.slice();
       if (this.world?.doors) {
         for (const d of Object.values(this.world.doors)) {
-          if (d && (!d.isOpen || d.mix < .72) && d.blockBox) {
-            const [x0, x1, z0, z1] = d.blockBox;
-            activeSolids.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 2.8, z1)));
+          if (!d?.getDynamicShapes) continue;
+          const shapes = d.getDynamicShapes([]);
+          for (const sh of shapes) {
+            if (sh.type === 'box') {
+              activeSolids.push(new THREE.Box3(new THREE.Vector3(sh.minX, 0, sh.minZ), new THREE.Vector3(sh.maxX, 2.8, sh.maxZ)));
+            } else if (sh.type === 'segment') {
+              const r = sh.r || .06;
+              activeSolids.push(new THREE.Box3(
+                new THREE.Vector3(Math.min(sh.x0, sh.x1) - r, 0, Math.min(sh.z0, sh.z1) - r),
+                new THREE.Vector3(Math.max(sh.x0, sh.x1) + r, 2.8, Math.max(sh.z0, sh.z1) + r)
+              ));
+            }
           }
         }
       }
@@ -502,6 +532,7 @@ export class PetExperience {
           this.toast('那扇木门正关着呢 · 点击木门或按 E 键推开再过去吧');
           return;
         }
+        this.markUserControl();
         this.play.interrupt(() => {
           this.target.copy(chosen.pt);
           this.manualMove = true;
@@ -669,7 +700,9 @@ export class PetExperience {
     this._inSecretYard = false;
     this.moveVelocity.set(0, 0, 0);
     this.turnSpeed = 0;
-    this.setState('idle', 4);
+    this.lastControlTime = this.time;
+    this.userControlled = false;
+    this.setState('idle', AUTO_IDLE_DELAY);
     this.cancelBall();
 
     this.scrollStyle = document.body.style.overflow;
@@ -758,6 +791,11 @@ export class PetExperience {
     }
   }
 
+  markUserControl() {
+    this.lastControlTime = this.time;
+    this.userControlled = true;
+  }
+
   setState(state, duration = 0) {
     this.state = state;
     this.stateUntil = this.time + duration;
@@ -772,6 +810,9 @@ export class PetExperience {
 
   command(action) {
     if (action === 'close') { this.close(); return; }
+    if (!['light', 'sky', 'camera', 'orbit', 'pause', 'explore', 'sound', 'quality', 'follow'].includes(action)) {
+      this.markUserControl();
+    }
     if (this.play.handle(action)) return;
     if (action === 'light') {
       this.setLight(!this.night);
@@ -817,7 +858,7 @@ export class PetExperience {
     }
     if (action === 'ball') {
       if (this.stats.energy < 8) { this.toast('电量不足啦，先回正厅灵枢座充会儿电吧'); return; }
-      if (['chase', 'retrieve', 'return'].includes(this.state)) return;
+      if (['chase', 'retrieve', 'return', 'drop-ball'].includes(this.state)) return;
       this.play.interrupt(() => this.throwBall());
     }
     if (action === 'charge') {
@@ -856,22 +897,16 @@ export class PetExperience {
   throwBall() {
     const position = this.cat.root.position;
     this.returnPoint.copy(position);
-    // Pick a guaranteed reachable, clear walkable landing spot 3.4..6.8m away on the same floor level
-    const candidates = this.navigation.nodes.filter(node => {
-      const d = Math.hypot(node.point.x - position.x, node.point.z - position.z);
-      return d > 3.4 && d < 6.8 && Math.abs(node.point.y - position.y) < .12 && this.navigation.clearLine(position, node.point, PET_RADIUS, true);
+    // Bounded door-aware BFS guarantees a 100% reachable landing spot in <1ms (even inside closed rooms!)
+    const destination = this.navigation.sampleReachable(position, {
+      minDist: 2.8,
+      maxDist: 6.8,
+      maxDy: .15,
+      respectDoors: true
     });
-    const fallback = this.navigation.nodes.filter(node => {
-      const d = Math.hypot(node.point.x - position.x, node.point.z - position.z);
-      return d > 2.2 && d < 8.0 && Math.abs(node.point.y - position.y) < .5 && this.navigation.findPath(position, node.point, { respectDoors: true }).reachable;
-    });
-    const destination = (candidates.length
-      ? candidates[Math.floor(Math.random() * candidates.length)].point
-      : fallback.length
-        ? fallback[Math.floor(Math.random() * fallback.length)].point
-        : this.navigation.sample(5.0, position)
-    ).clone();
     destination.y = groundYAt(destination.x, destination.z);
+    this.target.copy(destination);
+    this.pathTarget = null;
 
     // Launch visibly from slightly behind/above puppy toward destination with 3 bouncy arcs!
     const toDest = new THREE.Vector3(destination.x - position.x, 0, destination.z - position.z);
@@ -925,6 +960,7 @@ export class PetExperience {
       this.state === 'settling' ? '找个最暖的睡姿'
       : this.state === 'waking' ? '慢慢醒来'
       : this.paused && this.state === 'idle' ? '乖乖陪在你身边'
+      : this.state === 'idle' && (this.time - this.lastControlTime < AUTO_IDLE_DELAY) ? '乖乖等你指令'
       : this.state === 'trick' ? '雨夜默契小把戏'
       : STATE_NAMES[this.state] || '听雨发呆中';
 
@@ -1049,6 +1085,7 @@ export class PetExperience {
     const str = clamp(kbStr + (this.joyVec?.x || 0), -1, 1);
     const mag = Math.hypot(fwd, str);
     if (mag < .06) return null;
+    this.markUserControl();
 
     if (this.play.onBed || this.play.transfer || this.play.onPerch || this.play.perchTransfer) {
       if (!this._wasdWaking) {
@@ -1106,7 +1143,7 @@ export class PetExperience {
     const wantXZ = wantStep.x * wantStep.x + wantStep.z * wantStep.z;
     if (wantXZ > .00001 && movedXZ < wantXZ * .16 && this.time > (this._nextDoorHint || 0)) {
       for (const d of Object.values(this.world?.doors || {})) {
-        if (d && (!d.isOpen || d.mix < .72) && Math.hypot(position.x - d.center.x, position.z - d.center.z) < 1.55) {
+        if (d && (!d.isOpen || d.mix < .88) && Math.hypot(position.x - d.center.x, position.z - d.center.z) < 1.55) {
           this._nextDoorHint = this.time + 2.4;
           this.toast(`${d.label}正关着呢 · 点击木门或按 E 键让小狗推开`);
           break;
@@ -1263,8 +1300,9 @@ export class PetExperience {
         if (activity.handled) {
           speed = activity.speed;
         } else if (this.state === 'chase') {
-        const dest = this.ballFlight ? this.ballFlight.to : this.ball.position;
-        this.target.copy(this.navigation.nearest(dest));
+        if (!this.ballFlight) {
+          this.target.copy(this.navigation.nearest(this.ball.position, { respectDoors: true }));
+        }
         speed = this.moveTo(this.target, dt, 2.2, this.ball.position);
 
         const ballDist = Math.hypot(position.x - this.ball.position.x, position.z - this.ball.position.z);
@@ -1285,7 +1323,7 @@ export class PetExperience {
       } else if (this.state === 'retrieve') {
         speed = this.moveTo(null, dt, 0, this.pickupStart);
         if (this.time >= this.stateUntil) {
-          this.target.copy(this.navigation.nearest(this.returnPoint));
+          this.target.copy(this.navigation.nearest(this.returnPoint, { respectDoors: true }));
           this.setState('return');
         }
       } else if (this.state === 'return') {
@@ -1339,22 +1377,38 @@ export class PetExperience {
         if (!this.paused || this.manualMove) speed = this.moveTo(this.target, dt, 1.05);
         if (Math.hypot(position.x - this.target.x, position.z - this.target.z) < .2) {
           this.manualMove = false;
-          this.setState('idle', 2.5 + Math.random() * 3.5);
+          this.setState('idle', 2.8 + Math.random() * 3.5);
           this.marker.visible = false;
         }
       } else if (this.time > this.stateUntil) {
-        if (!this.paused) {
-          if (Math.random() < .35 && this.stats.energy > 15) {
+        const idleFor = this.time - this.lastControlTime;
+        const canAutoRoam = !this.paused && !this.play.hasOpenModal() && idleFor >= AUTO_IDLE_DELAY;
+        if (canAutoRoam) {
+          this.userControlled = false;
+          const r = Math.random();
+          if (r < .36 && this.stats.energy > 15) {
             const choices = this.play.items.filter(item => !['bed'].includes(item.id));
             this.play.visit(choices[Math.floor(Math.random() * choices.length)].id, true);
+          } else if (r < .52 && this.stats.energy > 15) {
+            const autoTricks = ['playBow', 'spin', 'stretch', 'scratchEar', 'watch', 'rollover'];
+            const pick = autoTricks[Math.floor(Math.random() * autoTricks.length)];
+            this.play.startTrick(pick, true);
           } else {
-            this.target.copy(this.navigation.sample(9, position));
+            this.target.copy(this.navigation.sample(9, position, true));
             this.setState('wander');
           }
         } else if (this.state !== 'idle') {
           this.setState('idle', 2);
         }
       }
+      }
+      // Keep swinging door leaves from ever clipping into the puppy's body
+      if (!this.play.onBed && !this.play.transfer && !this.play.onPerch && !this.play.perchTransfer && !this.falling && !this.respawnDrop) {
+        this.navigation.resolveDynamicOverlap(position, PET_RADIUS);
+      }
+      // Keep autonomous timer paused while user is reading a book or playing an interactive panel
+      if (this.play.hasOpenModal()) {
+        this.lastControlTime = this.time;
       }
     }
 

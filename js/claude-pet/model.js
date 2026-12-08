@@ -707,6 +707,39 @@ export class RobotCat {
         '000010000',
         '000000000'
       ],
+      starry: [
+        '000010000',
+        '000111000',
+        '001111100',
+        '111101111',
+        '011111110',
+        '111101111',
+        '001111100',
+        '000111000',
+        '000010000'
+      ],
+      music: [
+        '000011110',
+        '000010010',
+        '000011110',
+        '000010000',
+        '000010000',
+        '011110000',
+        '111110000',
+        '111110000',
+        '011100000'
+      ],
+      curiousSm: [
+        '000000000',
+        '001111000',
+        '011001100',
+        '010000100',
+        '010000100',
+        '011001100',
+        '001111000',
+        '000000000',
+        '000000000'
+      ],
       squint: [
         '110000000',
         '011100000',
@@ -748,16 +781,33 @@ export class RobotCat {
     if (activeMood === 'shakeOff') {
       drawGrid(patterns.squint, 152, 152, 14);
       drawGrid(patterns.squintR, 490, 152, 14);
+    } else if (activeMood === 'curious') {
+      drawGrid(patterns.idle, 148, 144, 14.5, '#d8fcff', '#27d0ff');
+      drawGrid(patterns.curiousSm, 500, 158, 14, '#ffe9b8', '#ffba52');
+    } else if (activeMood === 'proud') {
+      drawGrid(patterns.happy, 150, 148, 14, '#d6fcff', '#35e8ff');
+      drawGrid(patterns.squintR, 492, 152, 14, '#ffe8a8', '#ffba52');
+    } else if (activeMood === 'howl') {
+      drawGrid(patterns.happy, 150, 144, 14, '#d6fcff', '#35e8ff');
+      drawGrid(patterns.happy, 492, 144, 14, '#d6fcff', '#35e8ff');
     } else {
       const eyes = patterns[activeMood] || patterns.idle;
       const isLove = activeMood === 'love';
-      drawGrid(eyes, 150, 148, 14, isLove ? '#ffdff0' : '#ccfbff', isLove ? '#ff6fb5' : '#27d0ff');
-      drawGrid(eyes, 492, 148, 14, isLove ? '#ffdff0' : '#ccfbff', isLove ? '#ff6fb5' : '#27d0ff');
+      const isStar = activeMood === 'starry';
+      const isMusic = activeMood === 'music';
+      const core = isLove ? '#ffdff0' : isStar ? '#fff0ba' : isMusic ? '#e5d8ff' : '#ccfbff';
+      const glow = isLove ? '#ff6fb5' : isStar ? '#ffb838' : isMusic ? '#a272ff' : '#27d0ff';
+      drawGrid(eyes, 150, 148, 14, core, glow);
+      drawGrid(eyes, 492, 148, 14, core, glow);
     }
 
-    // Cute pixel nose, cat/puppy 'w' smile, and cheek blushes
+    // Cute pixel nose, expressive mouth ('o' when howling/singing, 'w' otherwise), and cheek blushes
     drawGrid(['01110', '11111', '00100'], 356, 296, 11);
-    drawGrid(['10000100001', '11000100011', '01101101110', '00111011100'], 323, 330, 11);
+    if (activeMood === 'howl' || activeMood === 'music') {
+      drawGrid(['01110', '11011', '10001', '11011', '01110'], 356, 330, 11, '#ffe6b0', '#ffaa44');
+    } else {
+      drawGrid(['10000100001', '11000100011', '01101101110', '00111011100'], 323, 330, 11);
+    }
     drawGrid(['01110', '11111', '11111', '01110'], 134, 318, 11, '#aeefff', '#37c8ff');
     drawGrid(['01110', '11111', '11111', '01110'], 579, 318, 11, '#aeefff', '#37c8ff');
     this.faceTexture.needsUpdate = true;
@@ -781,10 +831,15 @@ export class RobotCat {
         'gaitSpeed', 'sleepBlend', 'happyBlend', 'pickupBlend', 'sniffBlend', 'watchBlend',
         'danceBlend', 'crouchBlend', 'landBlend', 'jumpBlend', 'stretchBlend', 'shakeBlend',
         'wishBlend', 'pushDoorBlend', 'fallBlend', 'slopePitch',
-        'sitBlend', 'sipBlend', 'typeBlend', 'peekBlend', 'warmBlend', 'bowBlend', 'splashJumpBlend'
+        'sitBlend', 'sipBlend', 'typeBlend', 'peekBlend', 'warmBlend', 'bowBlend', 'splashJumpBlend',
+        'spinBlend', 'rollBlend', 'playBowBlend', 'begBlend', 'scratchBlend', 'howlBlend',
+        'readBlend', 'strumBlend', 'idleSitBlend', 'idleTiltBlend', 'idleSniffBlend'
       ]) {
         this[key] = 0;
       }
+      this._lastAction = '';
+      this._actionAge = 0;
+      this._idleAge = 0;
       this.previousPosition = null;
     }
   }
@@ -794,9 +849,17 @@ export class RobotCat {
     if (!this.previousPosition) this.previousPosition = this.root.position.clone();
     else this.previousPosition.copy(this.root.position);
 
+    if (action !== this._lastAction) {
+      this._lastAction = action;
+      this._actionAge = 0;
+    } else {
+      this._actionAge = (this._actionAge || 0) + elapsed;
+    }
+    const actAge = this._actionAge;
+
     const sleeping = action === 'sleep';
-    const sitting = ['sitSip', 'studyRead', 'pawSwipe', 'sitSniff', 'admire', 'wish'].includes(action);
-    const happy = ['pet', 'celebrate', 'dance', 'grooveDance', 'paw', 'pawSwipe', 'pawSplash', 'shake', 'wish', 'pushDoor', 'sitSip', 'bowGreet', 'splashJump', 'typeCode'].includes(action);
+    const sitting = ['sitSip', 'sipTea', 'studyRead', 'readBook', 'strumGuqin', 'pawSwipe', 'sitSniff', 'admire', 'wish', 'howl'].includes(action);
+    const happy = ['pet', 'celebrate', 'dance', 'grooveDance', 'paw', 'pawSwipe', 'pawSplash', 'shake', 'wish', 'pushDoor', 'sitSip', 'sipTea', 'bowGreet', 'splashJump', 'typeCode', 'spin', 'rollover', 'playBow', 'begSit', 'howl', 'strumGuqin'].includes(action);
     const shakingOff = action === 'shakeOff';
     const falling = action === 'fall';
     const linMotion = reduced ? 0 : Math.max(0, speed) / PET_SCALE;
@@ -806,6 +869,22 @@ export class RobotCat {
     this.gaitSpeed = damp(this.gaitSpeed || 0, rawMotion, rawMotion > (this.gaitSpeed || 0) ? 14 : 9, elapsed);
     const motion = this.gaitSpeed;
 
+    // Organic idle micro-choreography (head tilt -> sniff -> cozy sit -> alert) so idle never looks frozen or repetitive
+    const isCalmIdle = action === 'idle' && !reduced && motion < .05;
+    if (isCalmIdle) {
+      this._idleAge = (this._idleAge || 0) + elapsed;
+    } else {
+      this._idleAge = 0;
+    }
+    const idleCycle = (this._idleAge || 0) % 18;
+    const idleCycleIdx = Math.floor((this._idleAge || 0) / 18);
+    const idleTiltTarget = isCalmIdle && idleCycle >= 3.8 && idleCycle < 7.2 ? (idleCycleIdx % 2 === 0 ? 1 : -1) : 0;
+    const idleSniffTarget = isCalmIdle && idleCycle >= 7.6 && idleCycle < 10.2 ? 1 : 0;
+    const idleSitTarget = isCalmIdle && idleCycle >= 10.6 && idleCycle < 16.0 ? 1 : 0;
+    this.idleTiltBlend = damp(this.idleTiltBlend || 0, idleTiltTarget, 3.6, elapsed);
+    this.idleSniffBlend = damp(this.idleSniffBlend || 0, idleSniffTarget, 3.8, elapsed);
+    this.idleSitBlend = damp(this.idleSitBlend || 0, idleSitTarget, 2.8, elapsed);
+
     // Engage walk cycle immediately on any movement or turning (zero gliding/skating!)
     const walkTarget = falling ? 0 : smoothstep(motion, .012, .22);
     this.walkBlend = damp(this.walkBlend || 0, walkTarget, walkTarget > (this.walkBlend || 0) ? 14 : 8.5, elapsed);
@@ -813,7 +892,7 @@ export class RobotCat {
     this.happyBlend = damp(this.happyBlend || 0, happy && !reduced ? 1 : 0, 5.2, elapsed);
     this.pickupBlend = damp(this.pickupBlend || 0, action === 'retrieve' ? 1 : 0, 6, elapsed);
     this.sniffBlend = damp(this.sniffBlend || 0, ['sniff', 'drink', 'sitSniff'].includes(action) ? 1 : 0, 4.4, elapsed);
-    this.watchBlend = damp(this.watchBlend || 0, ['watch', 'admire', 'scanHolo', 'studyRead'].includes(action) ? 1 : 0, 4.4, elapsed);
+    this.watchBlend = damp(this.watchBlend || 0, ['watch', 'admire', 'scanHolo', 'studyRead', 'readBook'].includes(action) ? 1 : 0, 4.4, elapsed);
     this.danceBlend = damp(this.danceBlend || 0, ['dance', 'grooveDance'].includes(action) && !reduced ? 1 : 0, 4.6, elapsed);
     this.crouchBlend = damp(this.crouchBlend || 0, action === 'crouch' ? 1 : 0, 14, elapsed);
     this.landBlend = damp(this.landBlend || 0, action === 'land' ? 1 : 0, 14, elapsed);
@@ -824,34 +903,62 @@ export class RobotCat {
     this.pushDoorBlend = damp(this.pushDoorBlend || 0, action === 'pushDoor' ? 1 : 0, 10, elapsed);
     this.fallBlend = damp(this.fallBlend || 0, falling ? 1 : 0, 12, elapsed);
     this.sitBlend = damp(this.sitBlend || 0, sitting ? 1 : 0, 5.5, elapsed);
-    this.sipBlend = damp(this.sipBlend || 0, action === 'sitSip' ? 1 : 0, 5.0, elapsed);
+    this.sipBlend = damp(this.sipBlend || 0, ['sitSip', 'sipTea'].includes(action) ? 1 : 0, 5.0, elapsed);
     this.typeBlend = damp(this.typeBlend || 0, ['typeCode', 'pawSwipe', 'pawSplash'].includes(action) && !reduced ? 1 : 0, 6.5, elapsed);
     this.peekBlend = damp(this.peekBlend || 0, ['peekRim', 'scanHolo'].includes(action) ? 1 : 0, 5.5, elapsed);
     this.warmBlend = damp(this.warmBlend || 0, action === 'warmCozy' ? 1 : 0, 3.8, elapsed);
     this.bowBlend = damp(this.bowBlend || 0, action === 'bowGreet' ? 1 : 0, 6.2, elapsed);
     this.splashJumpBlend = damp(this.splashJumpBlend || 0, action === 'splashJump' && !reduced ? 1 : 0, 7.5, elapsed);
 
+    // Rich multi-phase action blends
+    this.spinBlend = damp(this.spinBlend || 0, action === 'spin' && !reduced ? 1 : 0, 7.2, elapsed);
+    // Rollover progresses across 3 vivid stages: quick tuck (0..0.28s) -> full belly-up paddle (0.28..3.85s) -> spring upright (3.85..4.55s)
+    const rollStage = action === 'rollover' && !reduced
+      ? (actAge < .28 ? smoothstep(actAge, .02, .28) * .45
+        : actAge < 3.85 ? .45 + smoothstep(actAge, .28, .68) * .55
+        : 1 - smoothstep(actAge, 3.85, 4.48))
+      : 0;
+    this.rollBlend = damp(this.rollBlend || 0, rollStage, 10.5, elapsed);
+    this.playBowBlend = damp(this.playBowBlend || 0, action === 'playBow' && !reduced ? 1 : 0, 6.5, elapsed);
+    this.begBlend = damp(this.begBlend || 0, action === 'begSit' && !reduced ? 1 : 0, 5.2, elapsed);
+    this.scratchBlend = damp(this.scratchBlend || 0, action === 'scratchEar' && !reduced ? 1 : 0, 5.8, elapsed);
+    this.howlBlend = damp(this.howlBlend || 0, action === 'howl' && !reduced ? 1 : 0, 4.5, elapsed);
+    this.readBlend = damp(this.readBlend || 0, action === 'readBook' ? 1 : 0, 5.0, elapsed);
+    this.strumBlend = damp(this.strumBlend || 0, action === 'strumGuqin' && !reduced ? 1 : 0, 6.0, elapsed);
+
+    const effSit = clamp(this.sitBlend + this.idleSitBlend * .82 + this.scratchBlend * .78, 0, 1);
+    const effSniff = clamp(this.sniffBlend + this.idleSniffBlend * .75, 0, 1);
+    const effBow = clamp(this.bowBlend + this.playBowBlend, 0, 1);
+
     const crouch = clamp(this.crouchBlend + this.landBlend * .85, 0, 1) * (1 - this.sleepBlend);
     this.turnLean = damp(this.turnLean || 0, reduced ? 0 : clamp(turnSpeed * (speed + .25) * -.032, -.095, .095), 7, elapsed);
 
-    // Readable, joyful quadruped trot cadence (1.45..3.45 Hz) synced smoothly to speed & turning
-    const stepHz = clamp(1.45 + motion * .26 + turnMotion * .34 + Math.abs(climbRate) * .32, 1.45, 3.45);
-    if (!reduced && (motion > .012 || this.walkBlend > .025)) {
-      this.phase += stepHz * Math.PI * 2 * elapsed * Math.max(this.walkBlend, .36);
+    // Readable, joyful quadruped trot cadence (1.45..3.45 Hz) synced smoothly to speed, turning & tail-chase spin
+    const spinPace = this.spinBlend * 3.1;
+    const stepHz = clamp(1.45 + motion * .26 + turnMotion * .34 + Math.abs(climbRate) * .32 + spinPace * .45, 1.45, 3.85);
+    if (!reduced && (motion > .012 || this.walkBlend > .025 || this.spinBlend > .1)) {
+      this.phase += stepHz * Math.PI * 2 * elapsed * Math.max(this.walkBlend, this.spinBlend, .36);
     }
-    const bob = (.026 * this.walkBlend + clamp(motion * .004, 0, .014)) * Math.sin(this.phase * 2);
+    const bob = (.026 * Math.max(this.walkBlend, this.spinBlend * .85) + clamp(motion * .004, 0, .014)) * Math.sin(this.phase * 2);
     const breathe = reduced ? 0 : Math.sin(time * (2.1 - (this.sleepBlend + this.warmBlend * .5) * .6)) * (.008 + (this.sleepBlend + this.warmBlend) * .006);
     const shakeWave = this.shakeBlend * Math.sin(time * 28);
     const pushPulse = this.pushDoorBlend * (Math.sin(time * 9.5) * .5 + .5);
     const splashHop = this.splashJumpBlend * Math.pow(Math.max(0, Math.sin(time * 6.8)), 1.6);
-    const sipDip = this.sipBlend * (Math.sin(time * 2.6) * .5 + .5);
+    const playBounce = this.playBowBlend * Math.pow(Math.max(0, Math.sin(actAge * 5.2)), 2) * .11;
+    const spinHop = this.spinBlend * Math.pow(Math.max(0, Math.sin(actAge * 9.2)), 1.5) * .085;
+    // Multi-stage tea appreciation: sniff aroma -> dip sip -> bliss nod
+    const sipDip = action === 'sipTea'
+      ? this.sipBlend * (actAge < 1.1 ? .35 * smoothstep(actAge, 0, .9) : actAge < 2.6 ? .35 + .65 * Math.sin((actAge - 1.1) / 1.5 * Math.PI) : .15 * Math.sin(actAge * 5))
+      : this.sipBlend * (Math.sin(time * 2.6) * .5 + .5);
+    const rollAngle = this.rollBlend * 1.62 + (this.rollBlend > .55 ? Math.sin(time * 5.2) * .14 * this.rollBlend : 0);
+    const pageTurnPulse = this.readBlend * Math.pow(Math.max(0, Math.sin(time * 1.55)), 6);
 
     // Expressive stair-climbing & slope pitch adaptation
-    const frontGround = this.fallBlend > .4 ? 0 : groundHeight(0, .54);
-    const rearGround = this.fallBlend > .4 ? 0 : groundHeight(0, -.62);
+    const frontGround = this.fallBlend > .4 || this.rollBlend > .2 ? 0 : groundHeight(0, .54);
+    const rearGround = this.fallBlend > .4 || this.rollBlend > .2 ? 0 : groundHeight(0, -.62);
     const stepDelta = frontGround - rearGround;
-    const climbIntensity = clamp(Math.abs(stepDelta) * .55 + Math.abs(climbRate) * .35, 0, 1) * (1 - this.fallBlend);
-    const rawSlopePitch = clamp((-stepDelta * .52 - climbRate * .14), -.34, .34) * (1 - this.sleepBlend) * (1 - this.jumpBlend) * (1 - this.fallBlend) * (1 - this.sitBlend);
+    const climbIntensity = clamp(Math.abs(stepDelta) * .55 + Math.abs(climbRate) * .35, 0, 1) * (1 - this.fallBlend) * (1 - this.rollBlend);
+    const rawSlopePitch = clamp((-stepDelta * .52 - climbRate * .14), -.34, .34) * (1 - this.sleepBlend) * (1 - this.jumpBlend) * (1 - this.fallBlend) * (1 - effSit) * (1 - this.begBlend) * (1 - this.rollBlend);
     this.slopePitch = damp(this.slopePitch || 0, rawSlopePitch, 10, elapsed);
 
     // Dynamic ballistic jump pitch (nose-up on takeoff -> level at apex -> nose-down preparing to land)
@@ -861,25 +968,41 @@ export class RobotCat {
     const crouchPitch = this.crouchBlend * -.14 + this.landBlend * .12;
 
     const stairLiftBody = climbIntensity * .055 * this.walkBlend;
-    this.body.position.y = .73 + this.walkBlend * .065 + stairLiftBody + bob + breathe
-      - this.sleepBlend * .135 - this.warmBlend * .145 - crouch * .135 - this.sitBlend * .09 - this.bowBlend * .11
-      + this.jumpBlend * .06 + this.pushDoorBlend * .055 + this.peekBlend * .06 + splashHop * .18;
+    const bodyY = .73 + this.walkBlend * .065 + stairLiftBody + bob + breathe
+      - this.sleepBlend * .135 - this.warmBlend * .145 - crouch * .135 - effSit * .09 - effBow * .12
+      - this.rollBlend * .22 - this.begBlend * .04
+      + this.jumpBlend * .06 + this.pushDoorBlend * .055 + this.peekBlend * .06 + splashHop * .18 + playBounce + spinHop;
+    this.body.position.y = bodyY;
     this.body.rotation.z = this.walkBlend * .036 * Math.sin(this.phase) + this.turnLean
       + this.danceBlend * Math.sin(time * 5.2) * .085
       + this.typeBlend * Math.sin(time * 10.5) * .045
+      + this.strumBlend * Math.sin(time * 4.2) * .04
+      + this.spinBlend * -.18
+      + this.scratchBlend * -.18
+      + this.begBlend * Math.sin(time * 5.6) * .05
+      + rollAngle
       + shakeWave * .14 + this.fallBlend * Math.sin(time * 16) * .16 - this.pushDoorBlend * .06;
     this.body.rotation.x = this.slopePitch + jumpArcPitch + crouchPitch + this.walkBlend * .022 * Math.cos(this.phase * 2)
-      + this.stretchBlend * .065 - this.wishBlend * .05 - this.sitBlend * .22 - this.peekBlend * .16
-      + this.bowBlend * .26 + this.warmBlend * .05 - this.pushDoorBlend * (.11 + pushPulse * .06) + this.fallBlend * .28;
+      + this.stretchBlend * .065 - this.wishBlend * .05 - effSit * .22 - this.peekBlend * .16
+      + effBow * .30 - this.begBlend * .56 - this.howlBlend * .12
+      + this.warmBlend * .05 - this.pushDoorBlend * (.11 + pushPulse * .06) + this.fallBlend * .28;
 
     this.pendant.rotation.z = reduced ? 0 : Math.sin(time * 2.5) * .045 + this.walkBlend * Math.sin(this.phase) * .11 + shakeWave * .22 + this.fallBlend * Math.sin(time * 18) * .25;
-    this.pendant.rotation.x = -.10 - this.walkBlend * .04 * Math.cos(this.phase * 2) - this.jumpBlend * .15 - this.fallBlend * .24 - this.bowBlend * .18;
+    this.pendant.rotation.x = -.10 - this.walkBlend * .04 * Math.cos(this.phase * 2) - this.jumpBlend * .15 - this.fallBlend * .24 - effBow * .18 + this.begBlend * .34;
 
-    this.head.position.y = 1.81 + this.walkBlend * .065 + stairLiftBody + bob * .85 + breathe
-      - this.sleepBlend * .13 - this.warmBlend * .135 - this.pickupBlend * .12 - this.sniffBlend * .08 - crouch * .125 - this.bowBlend * .18
-      - sipDip * .09 + this.sitBlend * .04 + this.peekBlend * .08 + this.jumpBlend * .08 + this.pushDoorBlend * .06 + splashHop * .19;
-    this.head.position.z = .42 + this.sniffBlend * .09 + this.pickupBlend * .05 + this.walkBlend * .03 + this.jumpBlend * .06
-      + this.pushDoorBlend * .09 + this.peekBlend * .11 + this.bowBlend * .12 + sipDip * .07 - this.sitBlend * .06;
+    // Keep head anchored cleanly to neck top during rollover, upright begging, play-bow & normal poses!
+    const headBaseY = 1.81 + this.walkBlend * .065 + stairLiftBody + bob * .85 + breathe
+      - this.sleepBlend * .13 - this.warmBlend * .135 - this.pickupBlend * .12 - effSniff * .08 - crouch * .125 - effBow * .22
+      - sipDip * .09 + effSit * .04 + this.peekBlend * .08 + this.jumpBlend * .08 + this.pushDoorBlend * .06
+      + splashHop * .19 + playBounce * 1.1 + spinHop
+      + this.begBlend * .26 - this.rollBlend * .92;
+    const headBaseZ = .42 + effSniff * .09 + this.pickupBlend * .05 + this.walkBlend * .03 + this.jumpBlend * .06
+      + this.pushDoorBlend * .09 + this.peekBlend * .11 + effBow * .14 + sipDip * .07 - effSit * .06
+      - this.begBlend * .30 - this.howlBlend * .08;
+    this.head.position.x = -Math.sin(rollAngle) * .74 * this.rollBlend - this.scratchBlend * .10;
+    this.head.position.y = headBaseY;
+    this.head.position.z = headBaseZ;
+
     this.head.rotation.x =
       this.slopePitch * .52 +
       jumpArcPitch * .48 -
@@ -890,19 +1013,27 @@ export class RobotCat {
       this.pickupBlend * .16 +
       this.happyBlend * Math.sin(time * 6.8) * .038 -
       .02 +
-      this.sniffBlend * (.19 + (reduced ? 0 : Math.sin(time * 5.8) * .03)) +
+      effSniff * (.19 + (reduced ? 0 : Math.sin(time * 5.8) * .03)) +
       sipDip * .22 -
-      this.watchBlend * (action === 'studyRead' ? -.08 : .18) -
+      this.watchBlend * (action === 'studyRead' || action === 'readBook' ? -.10 : .18) -
       this.wishBlend * .16 -
       this.peekBlend * .10 -
-      this.bowBlend * .20 -
+      effBow * .24 -
+      this.howlBlend * (.46 + Math.sin(time * 5.2) * .06) +
+      this.begBlend * .12 +
+      this.scratchBlend * .16 +
+      this.strumBlend * .14 -
       this.pushDoorBlend * .12 +
       this.fallBlend * .22 +
       this.stretchBlend * .10;
     this.head.rotation.z =
       this.happyBlend * Math.sin(time * 4.1) * .072 +
       (action === 'admire' || action === 'scanHolo' ? Math.sin(time * 1.9) * .16 : 0) +
+      this.idleTiltBlend * .22 +
       this.walkBlend * Math.sin(this.phase) * .024 +
+      this.scratchBlend * .30 +
+      this.strumBlend * Math.sin(time * 2.4) * .12 +
+      rollAngle * .86 +
       shakeWave * .24 +
       this.pushDoorBlend * .08 +
       this.fallBlend * Math.cos(time * 15) * .14 +
@@ -910,40 +1041,50 @@ export class RobotCat {
     this.head.rotation.y =
       shakeWave * .18 +
       (action === 'studyRead' ? Math.sin(time * 2.2) * .22 : 0) +
+      (action === 'readBook' ? Math.sin(time * 1.7) * .28 : 0) +
       (action === 'scanHolo' ? Math.sin(time * 1.6) * .26 : 0) +
+      this.spinBlend * .62 +
+      this.strumBlend * Math.sin(time * 1.6) * .18 +
       clamp(turnSpeed * .085, -.22, .22) +
-      (reduced ? 0 : Math.sin(time * .58) * (.095 + this.watchBlend * .12) * (1 - this.walkBlend) * (1 - this.sleepBlend) * (1 - this.pushDoorBlend));
+      (reduced ? 0 : Math.sin(time * .58) * (.095 + this.watchBlend * .12) * (1 - this.walkBlend) * (1 - this.sleepBlend) * (1 - this.pushDoorBlend) * (1 - this.spinBlend));
 
     // Expressive ears & springy dual antennas
     this.ears.forEach((ear, i) => {
       const side = i === 0 ? -1 : 1;
+      const idleTiltPerk = this.idleTiltBlend * (i === 0 ? .09 : -.09);
+      const scratchFold = i === 0 ? this.scratchBlend * (.28 + Math.sin(time * 15) * .09) : 0;
       ear.rotation.z = -side * .25 + (reduced ? 0 : (
         this.happyBlend * Math.sin(time * 7.2 + i * 1.2) * .055 +
         this.walkBlend * Math.sin(this.phase * 2 + i * .7) * .032 +
-        shakeWave * .16 -
+        shakeWave * .16 +
+        idleTiltPerk +
+        scratchFold -
         side * this.sleepBlend * .06 -
+        side * this.howlBlend * (.14 + Math.sin(time * 6.5 + i) * .05) -
         side * this.jumpBlend * .09 -
         side * this.fallBlend * (.22 + Math.sin(time * 22 + i) * .12) +
         side * this.landBlend * .08
       ));
-      ear.rotation.x = .05 + this.watchBlend * .06 - this.sleepBlend * .05 - this.jumpBlend * .16 - this.fallBlend * .28 + this.landBlend * .12;
+      ear.rotation.x = .05 + this.watchBlend * .06 - this.sleepBlend * .05 - this.howlBlend * .18 - this.jumpBlend * .16 - this.fallBlend * .28 + this.landBlend * .12;
     });
     this.antennas.forEach((ant, i) => {
-      ant.rotation.x = reduced ? 0 : -this.walkBlend * .09 - this.jumpBlend * .22 - this.fallBlend * .34 + this.landBlend * .18 + Math.sin(time * 5.2 + i) * (.025 + this.walkBlend * .055) - bob * 1.6;
-      ant.rotation.z = reduced ? 0 : Math.cos(time * 4.4 + i * 1.7) * (.02 + this.happyBlend * .05) + shakeWave * .28 + this.fallBlend * Math.sin(time * 24 + i) * .24;
+      ant.rotation.x = reduced ? 0 : -this.walkBlend * .09 - this.jumpBlend * .22 - this.fallBlend * .34 + this.landBlend * .18 + this.howlBlend * .18 + Math.sin(time * 5.2 + i) * (.025 + this.walkBlend * .055 + this.strumBlend * .04) - bob * 1.6;
+      ant.rotation.z = reduced ? 0 : Math.cos(time * 4.4 + i * 1.7) * (.02 + this.happyBlend * .05 + this.begBlend * .08) + shakeWave * .28 + this.fallBlend * Math.sin(time * 24 + i) * .24;
     });
 
     // Subtle emissive breathing during charging or happy interactions (kept crisp without bloom halo)
-    const glowBoost = action === 'charging' ? .82 + Math.sin(time * 3.6) * .18 : .52 + this.happyBlend * .14;
+    const glowBoost = action === 'charging' ? .82 + Math.sin(time * 3.6) * .18 : .52 + this.happyBlend * .14 + this.howlBlend * .22;
     this.materials.light.emissiveIntensity = glowBoost;
 
     this.root.updateWorldMatrix(true, false);
 
-    // Expressive, continuous 4-paw gait IK with high stair-clearing lift, door-push paw & fall paddle
-    const strideAmp = (.135 + clamp(motion * .024, 0, .12)) * this.walkBlend;
+    // Expressive, continuous 4-paw gait IK with high stair-clearing lift, door-push paw, begging, scratching & rollover paddle
+    const walkOrSpin = Math.max(this.walkBlend, this.spinBlend * .92);
+    const strideAmp = (.135 + clamp(motion * .024, 0, .12)) * walkOrSpin;
     const stairLiftExtra = climbIntensity * .22 * this.walkBlend;
-    const liftAmp = (.17 + clamp(motion * .014, 0, .065)) * this.walkBlend + stairLiftExtra;
+    const liftAmp = (.17 + clamp(motion * .014, 0, .065)) * walkOrSpin + stairLiftExtra;
     const danceBounce = this.danceBlend * (1 - this.walkBlend);
+    const cosRoll = Math.cos(rollAngle), sinRoll = Math.sin(rollAngle);
 
     for (const leg of this.legs) {
       const isFront = leg.front === 1;
@@ -966,6 +1107,10 @@ export class RobotCat {
         ? this.happyBlend * (1 - this.walkBlend)
         : 0;
       const altPaw = isFront ? this.typeBlend * Math.max(0, Math.sin(time * (action === 'typeCode' ? 11.5 : 7.2) + (leg.side > 0 ? Math.PI : 0))) : 0;
+      const strumPaw = isFront ? this.strumBlend * Math.max(0, Math.sin(time * 5.6 + (leg.side > 0 ? Math.PI : 0))) : 0;
+      const pagePaw = isFront && leg.side === 1 ? pageTurnPulse : 0;
+      const begWave = isFront ? this.begBlend * (.5 + .5 * Math.sin(time * 7.8)) : 0;
+      const scratchLift = !isFront && leg.side === -1 ? this.scratchBlend : 0;
       const peekReach = isFront && leg.side === 1 ? this.peekBlend * (.5 + .5 * Math.sin(time * 3.4)) : 0;
       const doorPush = isFront && leg.side === -1 ? this.pushDoorBlend : 0;
       const fallPaddleY = this.fallBlend * (.14 + Math.sin(time * 18 + leg.phase) * .09);
@@ -980,49 +1125,90 @@ export class RobotCat {
         ? (.18 + .10 * Math.sin(jumpProgress * Math.PI))
         : (.10 + .16 * Math.sin(jumpProgress * Math.PI)));
 
-      // Seated tuck on cushions/stools + play-bow reach
-      const sitZ = this.sitBlend * (isFront ? -.04 : .22);
-      const bowZ = this.bowBlend * (isFront ? .18 : -.04);
+      // Seated tuck, begging haunch support & play-bow reach
+      const sitZ = effSit * (isFront ? -.04 : .22) + this.begBlend * (isFront ? -.14 : .34);
+      const bowZ = effBow * (isFront ? .22 : -.05);
       const baseZ = leg.z + (isFront ? .07 + this.stretchBlend * .13 : .01 - this.stretchBlend * .05) + sitZ + bowZ;
-      const hipY = (isFront ? .86 : .71) +
+      const baseHipY = (isFront ? .86 : .71) +
         this.walkBlend * (isFront ? .035 : .062) +
         stairLiftBody +
         bob -
         this.sleepBlend * .105 -
         this.warmBlend * .125 -
-        this.sitBlend * (isFront ? -.04 : .16) -
-        this.bowBlend * (isFront ? .14 : -.06) -
+        effSit * (isFront ? -.04 : .16) -
+        effBow * (isFront ? .16 : -.06) +
+        this.begBlend * (isFront ? .24 : -.18) -
+        this.rollBlend * .22 -
         crouch * .12 +
         this.jumpBlend * (isFront ? .04 : -.02) +
         this.pushDoorBlend * (isFront ? .06 : -.01) +
         this.peekBlend * (isFront ? .08 : -.02) +
-        splashHop * .18 -
+        splashHop * .18 + playBounce * (isFront ? .4 : 1.1) + spinHop -
         this.stretchBlend * (isFront ? .06 : -.015);
-      _hip.set(leg.x, hipY, leg.z);
+      const baseHipZ = leg.z + this.begBlend * (isFront ? -.16 : .06);
 
-      _foot.set(
-        leg.x + turnShuffle - wave * .09 - doorPush * .06 + fallSplayX + altPaw * leg.side * -.04,
-        .136 + lift + jumpLiftY + fallPaddleY + splashHop * .20
-          + wave * (.25 + Math.sin(time * 8) * .03)
-          + altPaw * (action === 'pawSwipe' ? .30 : .22)
-          + peekReach * .22
-          + doorPush * (.27 + pushPulse * .07),
-        baseZ + stride + jumpReachZ + fallPaddleZ
-          + wave * .13 + altPaw * .18 + peekReach * .16 + doorPush * (.22 + pushPulse * .09)
-      );
-      if (this.fallBlend < .5) _foot.y += groundHeight(_foot.x, _foot.z);
+      if (this.rollBlend > .02) {
+        // Rotate hips smoothly with rolling torso so limbs stay anatomically seated
+        const relY = baseHipY - bodyY;
+        const rHipX = leg.x * cosRoll - relY * sinRoll;
+        const rHipY = bodyY + leg.x * sinRoll + relY * cosRoll;
+        _hip.set(rHipX, rHipY, baseHipZ);
+        // Paws point playfully outward/upward along the rolled-body ventral axis & paddle in the air!
+        const paddle = Math.sin(time * 9.5 + leg.phase * 1.4);
+        const reach = .46 + paddle * .08 * this.rollBlend;
+        const rollFootX = rHipX + sinRoll * reach + leg.side * .05;
+        const rollFootY = Math.max(.14, rHipY - cosRoll * reach + .18 * this.rollBlend + Math.cos(time * 9.5 + leg.phase) * .06);
+        const rollFootZ = baseZ + paddle * .10 * this.rollBlend;
+        const normalFootX = leg.x + turnShuffle;
+        const normalFootY = .136 + lift;
+        _foot.set(
+          THREE.MathUtils.lerp(normalFootX, rollFootX, this.rollBlend),
+          THREE.MathUtils.lerp(normalFootY, rollFootY, this.rollBlend),
+          THREE.MathUtils.lerp(baseZ + stride, rollFootZ, this.rollBlend)
+        );
+      } else {
+        _hip.set(leg.x, baseHipY, baseHipZ);
+        _foot.set(
+          leg.x + turnShuffle - wave * .09 - doorPush * .06 + fallSplayX
+            + altPaw * leg.side * -.04 + strumPaw * leg.side * -.05
+            - pagePaw * .16 - this.begBlend * (isFront ? leg.side * .12 : 0)
+            - scratchLift * .10,
+          .136 + lift + jumpLiftY + fallPaddleY + splashHop * .20 + spinHop
+            + wave * (.25 + Math.sin(time * 8) * .03)
+            + altPaw * (action === 'pawSwipe' ? .30 : .22)
+            + strumPaw * .24
+            + pagePaw * .28
+            + (isFront ? this.begBlend * (.96 + begWave * .26) : 0)
+            + scratchLift * (.54 + Math.sin(time * 15) * .09)
+            + peekReach * .22
+            + doorPush * (.27 + pushPulse * .07),
+          baseZ + stride + jumpReachZ + fallPaddleZ
+            + wave * .13 + altPaw * .18 + strumPaw * .20 + pagePaw * .22
+            + (isFront ? this.begBlend * (.56 + begWave * .12) : 0)
+            + scratchLift * (.56 + Math.cos(time * 15) * .06)
+            + peekReach * .16 + doorPush * (.22 + pushPulse * .09)
+        );
+        if (this.fallBlend < .5) _foot.y += groundHeight(_foot.x, _foot.z);
+      }
 
       // Silky settle smoothing when easing out of tricks/walk into idle (zero snap!)
-      if (this.walkBlend < .12 && this.jumpBlend < .05 && this.fallBlend < .05 && elapsed > 0 && leg.foot.position.lengthSq() > 0) {
+      if (this.walkBlend < .12 && this.jumpBlend < .05 && this.fallBlend < .05 && this.rollBlend < .05 && this.scratchBlend < .05 && this.begBlend < .05 && elapsed > 0 && leg.foot.position.lengthSq() > 0) {
         _foot.lerpVectors(leg.foot.position, _foot, 1 - Math.exp(-elapsed * 20));
       }
 
-      _foot.x = clamp(_foot.x, leg.x - .22, leg.x + .22);
-      _foot.z = clamp(_foot.z, baseZ - .32, baseZ + .34);
-      const footPitch = -wave * .58 - altPaw * .52 - peekReach * .42 - doorPush * (.52 + pushPulse * .12) + swingArc * .28 * this.walkBlend + this.jumpBlend * (isFront ? -.28 : .32) + this.fallBlend * Math.sin(time * 18 + leg.phase) * .35;
+      if (this.rollBlend < .05 && scratchLift < .05 && this.begBlend < .05) {
+        _foot.x = clamp(_foot.x, leg.x - .24, leg.x + .24);
+        _foot.z = clamp(_foot.z, baseZ - .34, baseZ + .40);
+      }
+      const footPitch = -wave * .58 - altPaw * .52 - strumPaw * .46 - pagePaw * .55
+        - (isFront ? this.begBlend * (.68 + begWave * .22) : 0)
+        - scratchLift * .72
+        - peekReach * .42 - doorPush * (.52 + pushPulse * .12)
+        + swingArc * .28 * walkOrSpin + this.jumpBlend * (isFront ? -.28 : .32)
+        + this.fallBlend * Math.sin(time * 18 + leg.phase) * .35;
       // Keep sole strictly >= support plane when grounded
-      if (this.fallBlend < .5) {
-        _foot.y = Math.max(_foot.y, .136 + groundHeight(_foot.x, _foot.z) + Math.max(0, -footPitch) * .24);
+      if (this.fallBlend < .5 && this.rollBlend < .1) {
+        _foot.y = Math.max(_foot.y, .136 + groundHeight(_foot.x, _foot.z) + Math.max(0, -footPitch) * .20);
       }
 
       _delta.subVectors(_foot, _hip);
@@ -1041,28 +1227,34 @@ export class RobotCat {
       leg.knee.position.copy(_knee);
       leg.foot.position.copy(_foot);
       leg.foot.rotation.x = footPitch;
+      leg.foot.rotation.z = rollAngle * .85;
       // Align +Y upward (from lower joint to upper joint) so topR & shoulder badges sit at top
       this.segment(leg.upper, _knee, _hip);
       this.segment(leg.lower, _foot, _knee);
     }
 
-    this.tailPhase += reduced ? 0 : elapsed * (2.5 + this.walkBlend * 2.4 + this.happyBlend * 4.4 + this.shakeBlend * 8 + this.fallBlend * 10);
+    this.tailPhase += reduced ? 0 : elapsed * (2.5 + walkOrSpin * 2.4 + this.happyBlend * 4.4 + this.playBowBlend * 4.6 + this.spinBlend * 5.2 + this.shakeBlend * 8 + this.fallBlend * 10);
     this.tail.forEach((pivot, i) => {
       // Natural graceful canine upward sweep (~65 deg total, compact footprint)
-      pivot.rotation.x = (i === 0 ? .28 : .122) - this.sleepBlend * .035 + this.fallBlend * .06;
+      pivot.rotation.x = (i === 0 ? .28 : .122) - this.sleepBlend * .035 + this.playBowBlend * .06 + this.fallBlend * .06;
       pivot.rotation.y = (i === 0 ? -.18 : -.018) + (reduced ? 0 : (
-        Math.sin(this.tailPhase - i * .42) * (.068 + this.happyBlend * .115 + this.shakeBlend * .15 + this.fallBlend * .14) * (1 - this.sleepBlend * .92)
+        Math.sin(this.tailPhase - i * .42) * (.068 + this.happyBlend * .115 + this.playBowBlend * .12 + this.spinBlend * .14 + this.shakeBlend * .15 + this.fallBlend * .14) * (1 - this.sleepBlend * .92)
       ));
     });
 
     const faceMood =
       this.sleepBlend > .65 || this.warmBlend > .72 ? 'sleep' :
       shakingOff || falling ? 'shakeOff' :
-      action === 'wish' || action === 'pet' || action === 'sitSip' ? 'love' :
+      action === 'howl' ? 'howl' :
+      action === 'strumGuqin' || action === 'grooveDance' ? 'music' :
+      action === 'wish' || action === 'pet' || action === 'sitSip' || action === 'sipTea' || action === 'rollover' ? 'love' :
+      action === 'begSit' || action === 'playBow' || action === 'celebrate' ? 'starry' :
+      action === 'readBook' || action === 'studyRead' || action === 'watch' || Math.abs(this.idleTiltBlend) > .45 ? 'curious' :
+      action === 'spin' || action === 'scratchEar' ? 'proud' :
       happy || action === 'charging' ? 'happy' :
       action === 'chase' || action === 'scanHolo' ? 'chase' :
       'idle';
-    const blink = faceMood === 'idle' && this.sleepBlend < .2 && (time % 4.6 > 4.44);
+    const blink = (faceMood === 'idle' || faceMood === 'curious') && this.sleepBlend < .2 && (time % 4.6 > 4.44);
     this.drawFace(faceMood, blink);
   }
 

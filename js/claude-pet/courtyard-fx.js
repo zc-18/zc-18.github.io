@@ -221,6 +221,7 @@ export class PlantSystem {
     this.ctx = ctx;
     this.leaves = [];
     this.culms = [];
+    this.circles = [];
     this.disposables = [];
     this._m = new THREE.Matrix4();
     this._q = new THREE.Quaternion();
@@ -237,6 +238,8 @@ export class PlantSystem {
   addBanana(x, z, scale = 1, count = 6, clip = null) {
     const { B } = this.ctx;
     const stemH = rand(.95, 1.35) * scale;
+    // Exact circular collision matching grounded root collar & pseudostem trunk (zero air gap, zero clipping!)
+    this.circles.push({ x, z, r: .20 * scale });
     // Layered pseudostem with grounded root mound and upper leaf-sheath crown
     B.cyl('stone', .24 * scale, .28 * scale, .08 * scale, x, 0, z, { seg: 8, color: 5659488 });
     B.cyl('paint', .19 * scale, .23 * scale, .10 * scale, x, .02 * scale, z, { seg: 8, color: 4537142 });
@@ -270,9 +273,14 @@ export class PlantSystem {
   }
 
   addBamboo(x, z, count = 7, scale = 1, radius = .5) {
+    // Collide strictly on EACH real bamboo stalk at its exact visual ground/node radius (0.044..0.052 * th).
+    // No invisible grove-wide air bubble: puppy can walk right up next to every stalk without clipping through any culm!
     for (let i = 0; i < count; i++) {
       const az = rand(TAU);
       const r = radius * Math.sqrt(rand());
+      const cx = x + Math.cos(az) * r;
+      const cz = z + Math.sin(az) * r;
+      const th = rand(.7, 1.15);
       const clusters = [];
       const nc = randInt(5, 7);
       for (let j = 0; j < nc; j++) {
@@ -284,13 +292,14 @@ export class PlantSystem {
           ph: rand(TAU)
         });
       }
+      this.circles.push({ x: cx, z: cz, r: .052 * th });
       this.culms.push({
-        x: x + Math.cos(az) * r,
-        z: z + Math.sin(az) * r,
+        x: cx,
+        z: cz,
         h: rand(3.4, 5.4) * scale,
         lean: rand(.02, .09),
         la: rand(TAU),
-        th: rand(.7, 1.15),
+        th,
         ph: rand(TAU),
         yaw: rand(TAU),
         clusters

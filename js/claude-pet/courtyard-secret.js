@@ -65,7 +65,9 @@ export const INTERACTIVE_BOOKS = [
   {
     id: 'book-cc1',
     title: '《Java安全·CC链秘录》',
+    shortTitle: 'CC链秘录',
     tag: 'JAVA 安全',
+    seal: '链环秘录',
     location: '正厅北藏书架',
     color: 0x24467a,
     accent: '#5ceeff',
@@ -76,14 +78,30 @@ export const INTERACTIVE_BOOKS = [
     link: '/categories/CC%E9%93%BE/',
     linkLabel: '去博客看 CC链 系列 ↗',
     pages: [
-      '「反序列化之妙，不在入口而在链环。」\n\n从 AnnotationInvocationHandler 触发 TransformedMap，再到 LazyMap + ChainedTransformer 串联 Runtime.getRuntime().exec()，每一环都像江南园林里的连廊曲径——看似风平浪静，实则暗藏机锋。',
-      '【雨夜批注】\n1. CC1 在 JDK 8u71 后改写了 readObject，遂衍生出 CC6（HashMap + TiedMapEntry）通用解法。\n2. 读源码时沏一壶乌龙，跟着调用栈一步步下断点，比死记 Payload 痛快得多。'
+      {
+        chapter: '卷一 · 入口与连廊',
+        body: '「反序列化之妙，不在入口而在链环。」\n\n从 AnnotationInvocationHandler 触发 TransformedMap，再到 LazyMap + ChainedTransformer 串联 Runtime.getRuntime().exec()，每一环都像江南园林里的连廊曲径——看似风平浪静，实则暗藏机锋。'
+      },
+      {
+        chapter: '卷二 · CC1 至 CC6 演进',
+        body: '【雨夜批注】\n1. CC1 在 JDK 8u71 后改写了 readObject，不再直接调用 setValue，遂衍生出 CC6（HashMap + TiedMapEntry）通用解法。\n2. 读源码时沏一壶乌龙，跟着调用栈一步步下断点，比死记 Payload 痛快得多。'
+      },
+      {
+        chapter: '卷三 · 动态代理借东风',
+        body: '【InvocationHandler 的妙用】\n当反序列化入口找不到直接的 Map.get() 调用时，用动态代理将任意接口方法转发给 AnnotationInvocationHandler.invoke()，便能优雅地拐进 LazyMap.get() 的求值分支。'
+      },
+      {
+        chapter: '卷四 · 防御心法',
+        body: '【守城之道】\n1. 使用 ObjectInputFilter 白名单限制可反序列化的类。\n2. 升级 CommonsCollections 至安全版本，切勿对不可信流量直接 ObjectInputStream.readObject()。'
+      }
     ]
   },
   {
     id: 'book-fastjson',
     title: '《FastJson & Shiro 攻防手记》',
+    shortTitle: 'FastJson',
     tag: '漏洞分析',
+    seal: '攻防手记',
     location: '正厅东藏书架',
     color: 0x7a2632,
     accent: '#ff8cc8',
@@ -94,14 +112,30 @@ export const INTERACTIVE_BOOKS = [
     link: '/categories/FastJson/',
     linkLabel: '阅读 FastJson 专栏 ↗',
     pages: [
-      '「AutoType 一开，风起青萍之末。」\n\n解析 JSON 时若允许随意指定 @type 类名，攻击者便能借 JdbcRowSetImpl 或 TemplatesImpl 的 setter/getter 自动调用链完成 JNDI 注入与字节码加载。',
-      '【Shiro-550 札记】\n硬编码 AES 密钥搭配 RememberMe Cookie，在 Padding Oracle 与 CommonsBeanutils 无 CC 依赖链的加持下，构成了最经典的 Java 安全攻防课堂。'
+      {
+        chapter: '卷一 · AutoType 迷局',
+        body: '「AutoType 一开，风起青萍之末。」\n\n解析 JSON 时若允许随意指定 @type 类名，攻击者便能借 JdbcRowSetImpl 或 TemplatesImpl 的 setter/getter 自动调用链完成 JNDI 注入与字节码加载。'
+      },
+      {
+        chapter: '卷二 · 黑名单博弈',
+        body: '【1.2.24 到 1.2.47】\n安全补丁引入 checkAutoType 后，研究人员又发现通过 java.lang.Class 缓存机制将目标类提前写入 mappings，绕过黑白名单校验，成为经典攻防教材。'
+      },
+      {
+        chapter: '卷三 · Shiro-550 札记',
+        body: '【RememberMe 密钥】\n硬编码 AES 密钥搭配 Base64 序列化 Cookie，在 Padding Oracle 与 CommonsBeanutils 无 CC 依赖链的加持下，构成了最经典的 Java 安全攻防课堂。'
+      },
+      {
+        chapter: '卷四 · 纵深加固',
+        body: '【夜读结语】\n升级 Fastjson2 并开启 SafeMode、定期轮换 Shiro CipherKey，再配合最小权限出网策略，方能在真实攻防里立于不败之地。'
+      }
     ]
   },
   {
     id: 'book-tea',
     title: '《听雨轩·茶经与古琴谱》',
+    shortTitle: '茶经琴谱',
     tag: '烟雨雅集',
+    seal: '烟雨琴谱',
     location: '西斋红木书架',
     color: 0x265947,
     accent: '#ffd078',
@@ -111,14 +145,30 @@ export const INTERACTIVE_BOOKS = [
     approach: [-10.95, .44, -9.85],
     link: null,
     pages: [
-      '「小楼一夜听春雨，深巷明朝卖杏花。」\n\n夜雨落青瓦，炭炉温老白茶。正厅西斋悬山水立轴，案头置七弦古琴一张。点一点案边的古琴，小狗便会跑去拨动宫商角徵羽，与檐前雨声合奏。',
-      '【小院漫游秘闻】\n传闻沿东侧深巷一路向北，绕至北墙尽头，可见一道旋转的星蓝虫洞——穿过它，便能踏入隐藏在青砖高墙之后的「友链星渊」，拜访几位同道好友。'
+      {
+        chapter: '卷一 · 听雨烹茶',
+        body: '「小楼一夜听春雨，深巷明朝卖杏花。」\n\n夜雨落青瓦，炭炉温老白茶。正厅低案备有紫砂壶与青瓷杯，点一点正厅茶席即可开启四步工夫茶道——择茶、凤凰三点头、观汤闷泡、奉茶共饮。'
+      },
+      {
+        chapter: '卷二 · 七弦清商',
+        body: '【西斋琴台】\n案头置七弦古琴一张，定弦宫、商、角、徵、羽、少宫、少商。轻点古琴打开琴台，支持鼠标拨弦与数字键 1–7 弹奏，小狗也会坐在一旁跟着节拍摇耳伴听。'
+      },
+      {
+        chapter: '卷三 · 东厢与西厨',
+        body: '【双厢风物】\n东厢茶寮悬有全息旋转茶壶，南廊外立赛博茶饮机；西厢暖炉茶厨火候正好，推开木门便能听见雨檐滴水与炭火轻响。'
+      },
+      {
+        chapter: '卷四 · 深巷秘闻',
+        body: '【小院漫游秘闻】\n传闻沿东侧深巷一路向北，绕至北墙尽头，可见一道旋转的星蓝虫洞——穿过它，便能踏入隐藏在青砖高墙之后的「友链星渊」，拜访几位同道好友。'
+      }
     ]
   },
   {
     id: 'book-secret',
     title: '《深巷秘境·星渊漫游志》',
+    shortTitle: '星渊图录',
     tag: '秘境图录',
+    seal: '星渊密录',
     location: '西斋古籍架',
     color: 0x452c78,
     accent: '#b594ff',
@@ -128,14 +178,30 @@ export const INTERACTIVE_BOOKS = [
     approach: [-10.95, .44, -8.72],
     link: null,
     pages: [
-      '「高墙之后，另有一方星汉。」\n\n听雨轩东北隅曾是一处静谧空庭，后来被赛博星轨点亮：中置悬浮浑天仪，西壁绘有青金夜鲤，西南栽一株晶簇祈愿树，东南立一台听雨祈运扭蛋机。',
-      '【星渊彩蛋指南】\n• 轻点祈愿晶树，可向夜空放飞一盏孔明灯。\n• 轻点浑天仪，可唤醒星轨共振。\n• 轻点五座浮空星碑，可直达各位友链大佬的博客小站。'
+      {
+        chapter: '卷一 · 高墙之外',
+        body: '「高墙之后，另有一方星汉。」\n\n听雨轩东北隅曾是一处静谧空庭，后来被赛博星轨点亮：中置悬浮浑天仪，西壁绘有青金夜鲤，西南栽一株晶簇祈愿树，东南立一台听雨祈运扭蛋机。'
+      },
+      {
+        chapter: '卷二 · 孔明许愿',
+        body: '【放飞星灯】\n轻点祈愿晶树即可打开许愿工坊：挑选琥珀暖金、赛博星蓝、樱粉流霞或翠竹青玉灯罩，写下心愿后点燃放飞，一盏真实的三维孔明灯将冉冉升入雨夜天穹。'
+      },
+      {
+        chapter: '卷三 · 祈运扭蛋图鉴',
+        body: '【收集六枚福签】\n星渊东南角的霓虹扭蛋机藏着 SSR / SR / R 六枚限定签文。转动金柄等待扭蛋滚落再亲手拧开，每收集一枚都会永久点亮图鉴。'
+      },
+      {
+        chapter: '卷四 · 五座星碑',
+        body: '【友链同道】\n环绕浑天仪的五座浮空星碑，分别通往 xvsf、Piggy Sprint、bxhhf、huangdi 与 CurlySean 的博客小站，轻点即可开启跨次元星门。'
+      }
     ]
   },
   {
     id: 'book-ai',
     title: '《LangChain & PentAGI 炼丹录》',
+    shortTitle: 'LangChain',
     tag: 'AI AGENT',
+    seal: '赛博炼丹',
     location: '东厢茶寮书阁',
     color: 0x1c4f66,
     accent: '#4ef2ff',
@@ -146,14 +212,30 @@ export const INTERACTIVE_BOOKS = [
     link: '/categories/Langchain%E5%BC%80%E5%8F%91/',
     linkLabel: '查看 LangChain 实战 ↗',
     pages: [
-      '「让大模型长出手脚，靠的是清晰的 Tool 与 Runtime 编排。」\n\n从 Prompt 模板、短期/长期记忆，到 MCP 协议与中间件拦截，再到 PentAGI 自动化渗透架构与安全边界审视，AI 工程化正让一人成军成为现实。',
-      '【夜茶随想】\n写 Agent 最怕过度设计：先让工具链跑通闭环、把可观测日志打全，再逐层打磨记忆与容错，就像沏一壶好茶，水温与投茶量恰到好处才是真功夫。'
+      {
+        chapter: '卷一 · 工具与编排',
+        body: '「让大模型长出手脚，靠的是清晰的 Tool 与 Runtime 编排。」\n\n从 Prompt 模板、结构化输出，到 MCP 协议与中间件拦截，AI 工程化正让一人成军成为现实。'
+      },
+      {
+        chapter: '卷二 · 记忆分层',
+        body: '【短期与长期记忆】\n会话窗口负责即时上下文，摘要与向量检索负责跨轮沉淀；合理划分状态与记忆边界，Agent 才不会在长链路里迷失目标。'
+      },
+      {
+        chapter: '卷三 · 安全边界',
+        body: '【PentAGI 审视】\n自动化安全工具链既需要沙箱隔离与权限收敛，也需要清晰的人机审批节点——可控的自主性，远比盲目放权更可靠。'
+      },
+      {
+        chapter: '卷四 · 夜茶随想',
+        body: '【工程心得】\n写 Agent 最怕过度设计：先让工具链跑通闭环、把可观测日志打全，再逐层打磨记忆与容错，就像沏一壶好茶，水温与投茶量恰到好处才是真功夫。'
+      }
     ]
   },
   {
     id: 'book-spring',
     title: '《SpringBoot 内核架构札记》',
+    shortTitle: 'SpringBoot',
     tag: '后端架构',
+    seal: '架构心法',
     location: '西厢暖炉藏书阁',
     color: 0x6e4a22,
     accent: '#ffcf70',
@@ -164,19 +246,33 @@ export const INTERACTIVE_BOOKS = [
     link: '/categories/%E8%8B%8D%E7%A9%B9%E5%A4%96%E5%8D%96%E5%AE%9E%E6%88%98/',
     linkLabel: '翻阅后端实战笔记 ↗',
     pages: [
-      '「自动装配并非魔法，只是 SPI 与条件注解的精妙协奏。」\n\n顺着 @SpringBootApplication 追进 AutoConfigurationImportSelector，再结合 AOP 动态代理与三级缓存化解循环依赖，庞大框架便化作清晰蓝图。',
-      '【暖炉夜读】\n读源码之余别忘了给小狗抛个球，或让它跃上正厅蒲团一起喝杯热茶。'
+      {
+        chapter: '卷一 · 自动装配揭秘',
+        body: '「自动装配并非魔法，只是 SPI 与条件注解的精妙协奏。」\n\n顺着 @SpringBootApplication 追进 AutoConfigurationImportSelector，再看 @ConditionalOnClass 与 @ConditionalOnMissingBean，启动流程立刻清晰起来。'
+      },
+      {
+        chapter: '卷二 · 三级缓存与代理',
+        body: '【循环依赖化解】\n通过 singletonObjects、earlySingletonObjects 与 singletonFactories 三级缓存，Spring 在提前暴露代理对象时依然保持 AOP 语义完整。'
+      },
+      {
+        chapter: '卷三 · 事务与线程上下文',
+        body: '【常见踩坑】\n同类内部自调用绕过代理导致 @Transactional 失效、异步线程丢失 ThreadLocal 上下文，都是真实业务里最值得记录的经验教训。'
+      },
+      {
+        chapter: '卷四 · 暖炉夜读',
+        body: '【劳逸结合】\n读源码之余别忘了给小狗抛个球，看看它转圈追尾、翻肚皮撒娇，或一起在正厅蒲团上品一壶热茶。'
+      }
     ]
   }
 ];
 
-const FORTUNES = [
-  '【大吉 · SSR】今日代码一遍过，Bug 自动退散！亲密 +4',
-  '【上上签】审计灵感如泉涌，一眼洞穿关键利用链！电量 +8',
-  '【烟雨吉签】小狗叼来一朵赛博桂花，好运值拉满！亲密 +3',
-  '【星渊密签】今夜星灯偏爱勤勉之人，新文章必成爆款！',
-  '【茶轩福签】一盏热茶解千愁，愿你永远保持好奇与热爱！电量 +6',
-  '【隐藏彩蛋】听说点一点西斋古琴和祈愿晶树，会有双倍惊喜哦～'
+export const FORTUNES = [
+  { id: 'ssr-clean', tier: 'SSR', badge: '大吉 · SSR', title: '代码一遍过', color: '#ffd36b', text: '今日编译零报错，Bug 自动退散，重构丝滑如风！', affection: 5, energy: 10 },
+  { id: 'sr-audit', tier: 'SR', badge: '上上签 · SR', title: '洞穿利用链', color: '#5ceeff', text: '审计灵感如泉涌，一眼看穿关键 Gadget 与核心逻辑！', affection: 4, energy: 8 },
+  { id: 'sr-osmanthus', tier: 'SR', badge: '烟雨吉签 · SR', title: '赛博桂花落', color: '#ff90c8', text: '小狗叼来一朵发光桂花落在案头，今夜好运值拉满！', affection: 4, energy: 6 },
+  { id: 'sr-star', tier: 'SR', badge: '星渊密签 · SR', title: '星灯偏爱录', color: '#b894ff', text: '今夜星灯偏爱勤勉之人，新写的技术笔记必成佳作！', affection: 3, energy: 8 },
+  { id: 'r-tea', tier: 'R', badge: '茶轩福签 · R', title: '热茶解千愁', color: '#78f5a8', text: '一盏热茶暖心窝，愿你永远保持少年般的好奇与热爱！', affection: 3, energy: 10 },
+  { id: 'ssr-secret', tier: 'SSR', badge: '隐藏彩蛋 · SSR', title: '听雨双响谱', color: '#ffad68', text: '听说抚琴西斋、点亮祈愿灯再沏一壶工夫茶，小狗会解锁满级开心！', affection: 6, energy: 12 }
 ];
 
 export function buildSecretSanctuary(ctx) {
@@ -435,34 +531,48 @@ export function buildSecretSanctuary(ctx) {
     activityTitle: '星光祈愿晶树 · 放飞孔明灯'
   });
 
-  // Pool of rising 3D Kongming Sky Lanterns
+  // Pool of rising 3D Kongming Sky Lanterns (supports custom colors from Wish Lantern Workshop!)
   const skyLanterns = [];
   const klBodyGeo = new THREE.CylinderGeometry(.11, .078, .24, 10, 1, false);
-  const klMat = new THREE.MeshBasicMaterial({ color: 0xffb854, transparent: true, opacity: .92, toneMapped: false });
   const klRimGeo = new THREE.TorusGeometry(.08, .009, 6, 12);
   klRimGeo.rotateX(Math.PI / 2);
   const klRimMat = new THREE.MeshBasicMaterial({ color: 0xffe8a0, toneMapped: false });
-  const klGlowMat = new THREE.SpriteMaterial({
-    map: T.glow, color: 0xffaa44, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85
-  });
-  disposables.push(klBodyGeo, klMat, klRimGeo, klRimMat, klGlowMat);
+  disposables.push(klBodyGeo, klRimGeo, klRimMat);
 
-  const launchSkyLantern = () => {
-    if (skyLanterns.length >= 8) {
-      const old = skyLanterns.shift();
-      dyn.remove(old.g);
+  const disposeLantern = item => {
+    dyn.remove(item.g);
+    item.bodyMat?.dispose();
+    item.glowMat?.dispose();
+  };
+
+  const launchSkyLantern = (opts = {}) => {
+    if (skyLanterns.length >= 10) {
+      disposeLantern(skyLanterns.shift());
     }
+    const color = opts.color ?? 0xffb854;
+    const glowColor = opts.glowColor ?? color;
+    const origin = opts.origin || [wtx, 1.85, wtz];
+    const bodyMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .92, toneMapped: false });
+    const glowMat = new THREE.SpriteMaterial({
+      map: T.glow, color: glowColor, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .88
+    });
     const g = new THREE.Group();
-    const body = new THREE.Mesh(klBodyGeo, klMat);
+    const body = new THREE.Mesh(klBodyGeo, bodyMat);
     const rim = new THREE.Mesh(klRimGeo, klRimMat);
     rim.position.y = -.12;
-    const glow = new THREE.Sprite(klGlowMat);
-    glow.scale.setScalar(.85);
+    const glow = new THREE.Sprite(glowMat);
+    glow.scale.setScalar(.92);
     g.add(body, rim, glow);
     g.traverse(o => o.layers.set(1));
-    g.position.set(wtx + (Math.random() - .5) * .35, 1.85, wtz + (Math.random() - .5) * .35);
+    g.position.set(origin[0] + (Math.random() - .5) * .35, origin[1], origin[2] + (Math.random() - .5) * .35);
     dyn.add(g);
-    skyLanterns.push({ g, glow, age: 0, driftX: (Math.random() - .5) * .35, driftZ: (Math.random() - .5) * .35, ph: Math.random() * TAU });
+    skyLanterns.push({
+      g, glow, bodyMat, glowMat,
+      age: 0,
+      driftX: (Math.random() - .5) * .35,
+      driftZ: (Math.random() - .5) * .35,
+      ph: Math.random() * TAU
+    });
   };
 
   // =========================================================================
@@ -771,8 +881,8 @@ export function buildSecretSanctuary(ctx) {
       kl.g.position.x += Math.sin(t * 1.1 + kl.ph) * dt * .18 + kl.driftX * dt * .22;
       kl.g.position.z += Math.cos(t * .9 + kl.ph) * dt * .18 + kl.driftZ * dt * .22;
       kl.g.rotation.y += dt * .5;
-      if (kl.age > 14) {
-        dyn.remove(kl.g);
+      if (kl.age > 16) {
+        disposeLantern(kl);
         skyLanterns.splice(i, 1);
       }
     }
@@ -821,11 +931,24 @@ export function buildSecretSanctuary(ctx) {
     }
   });
 
+  disposables.push({
+    dispose() {
+      while (skyLanterns.length) disposeLantern(skyLanterns.shift());
+      while (waveRings.length) {
+        const w = waveRings.pop();
+        dyn.remove(w.m);
+        w.mat.dispose();
+      }
+    }
+  });
+
   return {
     hitProxies: extraHitProxies,
     friends: FRIEND_LINKS,
     books: INTERACTIVE_BOOKS,
     fortunes: FORTUNES,
+    spawnMusicWaves,
+    launchSkyLantern,
     setActiveBook(id) {
       activeBookId = id || null;
     },
@@ -837,12 +960,12 @@ export function buildSecretSanctuary(ctx) {
       armillaryBoost = 1.8;
       spawnMusicWaves(scx, 1.25, scz, 0xffd268);
     },
-    triggerWishingTree() {
-      launchSkyLantern();
-      spawnMusicWaves(wtx, 1.4, wtz, 0xffb854);
+    triggerWishingTree(opts = {}) {
+      launchSkyLantern(opts);
+      spawnMusicWaves(wtx, 1.4, wtz, opts.color ?? 0xffb854);
     },
     triggerGachapon() {
-      crankSpin = 1.6;
+      crankSpin = 1.8;
       spawnMusicWaves(gx, .95, gz, 0xff70d0);
       return FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
     },
@@ -850,15 +973,18 @@ export function buildSecretSanctuary(ctx) {
       chimeSwing = 1.5;
       spawnMusicWaves(-4.0, 2.55, -5.1, 0xffcf70);
     },
-    triggerGuqin() {
-      spawnMusicWaves(-8.92, 1.28, -12.36, 0x5ceeff);
+    triggerGuqin(colorHex = 0x5ceeff) {
+      spawnMusicWaves(-8.92, 1.28, -12.36, colorHex);
+    },
+    triggerTeaCeremonyFx(colorHex = 0xffcf70) {
+      spawnMusicWaves(-2.0, .92, -9.2, colorHex);
     },
     triggerLion(side) {
       const lx = side === 'west' ? -4.35 : .85;
       spawnMusicWaves(lx, .75, 8.25, 0xffcf70);
     },
-    triggerVending() {
-      spawnMusicWaves(7.0, 1.15, 5.55, 0x35e8ff);
+    triggerVending(colorHex = 0x35e8ff) {
+      spawnMusicWaves(7.0, 1.15, 5.55, colorHex);
     }
   };
 }
