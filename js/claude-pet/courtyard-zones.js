@@ -130,6 +130,27 @@ function buildInteractiveDoor(ctx, cfg) {
       }
       return out;
     },
+    // Returns true if a circle of radius `pad` at (px, pz) intersects any leaf's full open<->closed sweep arc.
+    isInSweepZone(px, pz, pad = .24) {
+      for (let i = 0; i < this.leafSpecs.length; i++) {
+        const sp = this.leafSpecs[i];
+        const sum = pad + sp.halfThick;
+        const sum2 = sum * sum;
+        for (let k = 0; k <= 8; k++) {
+          const ry = lerpVal(sp.closedRy, sp.openRy, k / 8);
+          const x1 = sp.x + sp.leafW * Math.cos(ry);
+          const z1 = sp.z - sp.leafW * Math.sin(ry);
+          const dx = x1 - sp.x;
+          const dz = z1 - sp.z;
+          const l2 = dx * dx + dz * dz;
+          const t = l2 > 1e-8 ? Math.max(0, Math.min(1, ((px - sp.x) * dx + (pz - sp.z) * dz) / l2)) : 0;
+          const ex = px - (sp.x + t * dx);
+          const ez = pz - (sp.z + t * dz);
+          if (ex * ex + ez * ez < sum2) return true;
+        }
+      }
+      return false;
+    },
     setOpen(flag) {
       this.isOpen = Boolean(flag);
       return this.isOpen;
@@ -402,8 +423,8 @@ export function buildOuterWallsAndGate(ctx) {
     shortLabel: '正门',
     axis: 'z',
     center: [gx, .12, gz],
-    approachOut: [gx, 0, gz + 1.56],
-    approachIn: [gx + .22, 0, gz - 1.56],
+    approachOut: [gx, 0, gz + 1.62],
+    approachIn: [gx, 0, gz - 1.78],
     blockBox: [gx - 1.50, gx + 1.50, gz - .20, gz - .02],
     leaves: [
       { x: gx - 1.38, y: .12, z: gz - .12, leafW, leafH, openRy: 1.66, closedRy: 0, doorOpt, extra: g => attachFu(g, false) },
@@ -527,8 +548,8 @@ export function buildMainHall(ctx) {
     shortLabel: '正厅',
     axis: 'z',
     center: [-1.75, fl, z1 - .10],
-    approachOut: [-1.75, fl, z1 + .66],
-    approachIn: [-1.75, fl, z1 - 1.15],
+    approachOut: [-1.75, fl, z1 + .75],
+    approachIn: [-1.75, fl, z1 - 1.82],
     blockBox: [-3.78, .28, z1 - .20, z1 - .02],
     leaves: [
       { x: hingeL, y: fl, z: z1 - .12, leafW: dW, leafH: dH, openRy: 1.58, closedRy: 0, doorOpt: dOpt },
@@ -593,8 +614,8 @@ export function buildMainHall(ctx) {
     axis: 'z',
     defaultOpen: false,
     center: [backDoorCx, fl, z0],
-    approachOut: [backDoorCx, 0, z0 - 1.62],
-    approachIn: [backDoorCx, fl, z0 + 1.02],
+    approachOut: [backDoorCx, 0, z0 - 1.88],
+    approachIn: [backDoorCx, fl, z0 + 1.05],
     blockBox: [backDoorX - .10, backDoorX + 1.28, z0 - .26, z0 - .08],
     leaves: [{
       x: backDoorX, y: fl, z: z0 - .18, leafW: 1.18, leafH: 2.18,
@@ -813,7 +834,7 @@ export function buildEastTeaShop(ctx) {
     axis: 'x',
     center: [x0 + .12, fl, z0 + 7.25],
     approachOut: [x0 - .82, .12, z0 + 7.25],
-    approachIn: [x0 + .98, .34, z0 + 7.25],
+    approachIn: [x0 + 1.68, .34, z0 + 7.25],
     blockBox: [x0 + .03, x0 + .21, z0 + 5.84, z0 + 8.66],
     leaves: [
       { x: x0 + .12, y: fl, z: z0 + 5.92, leafW: 1.32, leafH: 2.70, openRy: -.04, closedRy: -Math.PI / 2, doorOpt },
@@ -843,7 +864,7 @@ export function buildEastTeaShop(ctx) {
     axis: 'x',
     defaultOpen: false,
     center: [x1, fl, eastSideCz],
-    approachOut: [x1 + 1.22, 0, eastSideCz],
+    approachOut: [x1 + 1.72, 0, eastSideCz],
     approachIn: [x1 - .92, .34, eastSideCz],
     blockBox: [x1 + .09, x1 + .27, z0 + .64, z0 + 1.76],
     leaves: [{
@@ -1063,7 +1084,7 @@ export function buildWestTeaKitchen(ctx) {
     axis: 'x',
     center: [x1 - .12, fl, -.60],
     approachOut: [x1 + .82, .12, -.60],
-    approachIn: [x1 - .98, .34, -.60],
+    approachIn: [x1 - 1.48, .34, -.80],
     blockBox: [x1 - .21, x1 - .03, -1.84, .64],
     leaves: [
       { x: x1 - .12, y: fl, z: -1.76, leafW: 1.15, leafH: 2.54, openRy: -Math.PI + .05, closedRy: -Math.PI / 2, doorOpt: { color: 7025445, panel: .85, cols: 3, rows: 4, paper: true, stud: false } },
@@ -1095,7 +1116,7 @@ export function buildWestTeaKitchen(ctx) {
     axis: 'x',
     defaultOpen: false,
     center: [x0, fl, westSideCz],
-    approachOut: [x0 - 1.28, 0, westSideCz],
+    approachOut: [x0 - 1.84, 0, westSideCz],
     approachIn: [x0 + .96, .34, westSideCz],
     blockBox: [x0 - .31, x0 - .13, z0 + 3.84, z0 + 5.06],
     leaves: [{

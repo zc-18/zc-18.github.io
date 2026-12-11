@@ -340,7 +340,7 @@ function buildCentralCourtyard(ctx) {
   buildWaterVat(B, root, v1x, 0, v1z, 1);
   ctx.waters.push({ x: v1x, z: v1z, r: .5, y: 1.05, slot: 0, mat: addWaterDisc(ctx, v1x, 1.05, v1z, .47, { warm: 0xffaa60 }) });
 
-  const v2x = -5, v2z = 5.5;
+  const v2x = -6.08, v2z = 5.55;
   buildWaterVat(B, root, v2x, 0, v2z, .85, 5982778);
   ctx.waters.push({ x: v2x, z: v2z, r: .42, y: .9, slot: 0, mat: addWaterDisc(ctx, v2x, .9, v2z, .4, { warm: 0xff7c5a }) });
 
@@ -367,8 +367,9 @@ function buildCentralCourtyard(ctx) {
   // Courtyard props: buckets, benches, red oil-paper umbrella, potted plants, lanterns, vending machine
   buildBucket(B, root, .55, 0, -4.3, .9);
   buildBowl(B, root, tx - .84, th, tz, .9, 15265520);
-  buildBench(B, frameAt(-3.4, 0, 5.45, Math.PI), 1.7);
-  buildBucket(B, root, -2.2, 0, 5.55, 1);
+  // Placed cleanly west of open South Gate leaf (leaf sweeps x=-3.25..-0.25, z=5.00..6.38)
+  buildBench(B, frameAt(-4.58, 0, 5.48, Math.PI), 1.65);
+  buildBucket(B, root, 1.02, 0, 5.72, 1);
   buildBucket(B, root, 3.85, 0, -3.3, .85);
   B.cyl('stone', .17, .22, .26, 2.2, 0, 2.6, { seg: 8, color: 9410718 });
   buildOpenUmbrella(B, frameAt(2.2, .2, 2.6, .4), 1.2, 13120043, 1.95, 15786176);
@@ -376,7 +377,7 @@ function buildCentralCourtyard(ctx) {
 
   buildPottedPlant(B, root, -4.35, 0, -3.75, 1.05, 'bush');
   buildPottedPlant(B, root, .85, 0, -3.75, 1, 'flower', 14674158);
-  buildPottedPlant(B, root, -5.95, 0, 5.85, .95, 'bonsai');
+  buildPottedPlant(B, root, 2.56, 0, 5.80, .95, 'bonsai');
   buildPottedPlant(B, root, .25, 0, 5.85, .95, 'blade', 7311258);
   buildPottedPlant(B, root, 3, 0, -2.9, .9, 'bonsai', 14674158);
   buildPottedPlant(B, root, -7.3, 0, -4.9, .9, 'blade');
@@ -984,10 +985,10 @@ export function createCourtyardCircles() {
     { x: -14.3, z: 2.8, r: .61 },     // Outer west osmanthus tree planter (curbR=0.62*0.94)
     // Courtyard & street rain water vats (exact belly radius ~0.62*s)
     { x: -5.5, z: -4.45, r: .62 },    // West celadon lotus rain vat (s=1.0)
-    { x: -5.0, z: 5.5, r: .53 },      // SW rain vat (s=0.85)
+    { x: -6.08, z: 5.55, r: .53 },    // SW rain vat (s=0.85, clear of south bench & banana palm)
     { x: 2.12, z: 7.38, r: .50 },     // Street water vat (s=0.80)
     // All 5 wooden buckets (exact rim radius ~0.26*s)
-    { x: -2.2, z: 5.55, r: .26 },     // Courtyard bucket (south, s=1.0)
+    { x: 1.02, z: 5.72, r: .26 },     // Courtyard bucket (south-east of gate, clear of gate swing!)
     { x: .55, z: -4.3, r: .23 },      // Courtyard bucket (north, s=0.9)
     { x: 3.85, z: -3.3, r: .22 },     // Courtyard bucket (east, s=0.85)
     { x: 4.95, z: 7.2, r: .26 },      // South exterior bucket (s=1.0)
@@ -995,7 +996,7 @@ export function createCourtyardCircles() {
     // All 15 ceramic potted plants (exact pot lip radius ~0.29*s, ZERO square corner air!)
     { x: -4.35, z: -3.75, r: .30 },   // Courtyard potted bush (NW, s=1.05)
     { x: .85, z: -3.75, r: .29 },     // Courtyard potted flower (NE, s=1.0)
-    { x: -5.95, z: 5.85, r: .28 },    // Courtyard potted bonsai (SW, s=0.95)
+    { x: 2.56, z: 5.80, r: .28 },     // Courtyard potted bonsai (SE south wall, s=0.95)
     { x: .25, z: 5.85, r: .28 },      // Courtyard potted orchid (S, s=0.95)
     { x: 3.0, z: -2.9, r: .26 },      // Courtyard potted bonsai (E, s=0.9)
     { x: -7.3, z: -4.9, r: .26 },     // Courtyard potted orchid (WNW, s=0.9)
@@ -1127,7 +1128,7 @@ export function createCourtyardObstacles() {
     // --- Central Courtyard Rectangular Features (round vats/pots/buckets/trees are exact circles above!) ---
     [1.00, 2.80, -4.80, -4.10],      // East stone koi trough (1.8x0.7 at 1.9, -4.45)
     [-6.91, -5.99, -3.01, -2.29],    // West porch gramophone table (0.92x0.72 at -6.45, -2.65)
-    [-4.25, -2.55, 5.23, 5.67],      // South courtyard bench (1.7x0.43 at -3.4, 5.45)
+    [-5.41, -3.75, 5.26, 5.70],      // South courtyard bench (1.65x0.43 at -4.58, 5.48, clear of gate leaf!)
     [3.14, 3.56, -4.20, 1.12],       // Courtyard east rill north segment
     [3.14, 3.56, 2.78, 4.05],        // Courtyard east rill middle segment
     [3.14, 3.56, 5.15, 6.08],        // Courtyard east rill south segment

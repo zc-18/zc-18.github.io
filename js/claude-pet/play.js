@@ -309,18 +309,31 @@ export class RoomPlay {
     this.interrupt(() => {
       const pos = this.pet.cat.root.position;
       const nav = this.pet.navigation;
+      const nearDoor = Math.hypot(pos.x - door.center.x, pos.z - door.center.z) < 3.5;
       const cands = [door.approachOut, door.approachIn].filter(Boolean).map(p => {
-        const pt = nav.nearest(p);
+        const pt = nav.nearest(p, { respectDoors: true });
         const route = nav.findPath(pos, pt, { respectDoors: true });
-        return { pt, reachable: route.reachable, dist: Math.hypot(pos.x - pt.x, pos.z - pt.z) };
+        let routeDist = Math.hypot(pos.x - pt.x, pos.z - pt.z);
+        if (route.reachable && route.points?.length) {
+          routeDist = 0;
+          let prev = pos;
+          for (const wp of route.points) {
+            routeDist += Math.hypot(wp.x - prev.x, wp.z - prev.z);
+            prev = wp;
+          }
+        }
+        const axisDelta = door.axis === 'z' ? (pos.z - door.center.z) : (pos.x - door.center.x);
+        const candDelta = door.axis === 'z' ? (pt.z - door.center.z) : (pt.x - door.center.x);
+        const sameSide = nearDoor && Math.abs(axisDelta) > .14 && Math.sign(axisDelta) === Math.sign(candDelta);
+        return { pt, reachable: route.reachable, sameSide, dist: routeDist };
       });
-      cands.sort((a, b) => (b.reachable - a.reachable) || (a.dist - b.dist));
+      cands.sort((a, b) => (b.reachable - a.reachable) || (b.sameSide - a.sameSide) || (a.dist - b.dist));
       const chosen = cands[0];
       if (!chosen || !chosen.reachable) {
         // Fallback when all routes are blocked by another closed door: toggle directly if very close, else explain
         if (Math.hypot(pos.x - door.center.x, pos.z - door.center.z) < 2.4) {
+          this.nudgeClearOfDoor(door);
           door.setOpen(targetOpen);
-          if (!targetOpen) this.nudgeClearOfDoor(door);
           this.refreshDoors();
           this.audio.tone(targetOpen ? 523.25 : 349.23, .22, .16);
           this.pet.toast(targetOpen ? `已推开${door.label}` : `已掩上${door.label}`);
@@ -358,11 +371,18 @@ export class RoomPlay {
     const pos = this.pet.cat.root.position;
     const [x0, x1, z0, z1] = door.blockBox;
     const pad = .36;
-    if (pos.x > x0 - pad && pos.x < x1 + pad && pos.z > z0 - pad && pos.z < z1 + pad) {
-      const cands = [door.approachOut, door.approachIn].filter(Boolean);
-      cands.sort((a, b) => Math.hypot(pos.x - a.x, pos.z - a.z) - Math.hypot(pos.x - b.x, pos.z - b.z));
+    const inBox = pos.x > x0 - pad && pos.x < x1 + pad && pos.z > z0 - pad && pos.z < z1 + pad;
+    const inSweep = door.isInSweepZone ? door.isInSweepZone(pos.x, pos.z, .28) : false;
+    if (inBox || inSweep) {
+      const axisDelta = door.axis === 'z' ? (pos.z - door.center.z) : (pos.x - door.center.x);
+      const cands = [door.approachOut, door.approachIn].filter(Boolean).map(pt => {
+        const candDelta = door.axis === 'z' ? (pt.z - door.center.z) : (pt.x - door.center.x);
+        const sameSide = Math.abs(axisDelta) > .08 && Math.sign(axisDelta) === Math.sign(candDelta);
+        return { pt, sameSide, dist: Math.hypot(pos.x - pt.x, pos.z - pt.z) };
+      });
+      cands.sort((a, b) => (b.sameSide - a.sameSide) || (a.dist - b.dist));
       if (cands[0]) {
-        pos.copy(cands[0]);
+        pos.copy(cands[0].pt);
         pos.y = this.pet.world.groundYAt(pos.x, pos.z);
         this.pet.moveVelocity.set(0, 0, 0);
       }
@@ -1840,7 +1860,8 @@ export class RoomPlay {
         const distXZ = Math.hypot(position.x - task.approach.x, position.z - task.approach.z);
         const desired = Math.atan2(task.focus.x - position.x, task.focus.z - position.z);
         const turn = Math.atan2(Math.sin(desired - pet.cat.root.rotation.y), Math.cos(desired - pet.cat.root.rotation.y));
-        if ((distXZ < .30 && Math.abs(turn) < .30) || pet.time - task.start > 30) {
+        const clearOfSweep = !task.door.isInSweepZone || !task.door.isInSweepZone(position.x, position.z, .26);
+        if ((distXZ < .18 && Math.abs(turn) < .28 && clearOfSweep) || pet.time - task.start > 30) {
           task.stage = 'push';
           task.pushStart = pet.time;
           pet.marker.visible = false;
@@ -1851,8 +1872,8 @@ export class RoomPlay {
         const pushElapsed = pet.time - task.pushStart;
         if (pushElapsed >= .24 && !task.toggled) {
           task.toggled = true;
+          this.nudgeClearOfDoor(task.door);
           task.door.setOpen(task.targetOpen);
-          if (!task.targetOpen) this.nudgeClearOfDoor(task.door);
           this.refreshDoors();
           this.audio.tone(task.targetOpen ? 523.25 : 349.23, .22, .16);
           pet.toast(task.targetOpen

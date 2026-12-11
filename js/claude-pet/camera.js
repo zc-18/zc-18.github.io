@@ -21,6 +21,27 @@ const INDOOR_OFFSETS = {
   sanctuary: new THREE.Vector3(.46, .76, 1.96)
 };
 
+// Maximum allowed camera orbit distance while inside each enclosed room so indoor zoom-out
+// stops cleanly at the room's natural size and NEVER accumulates phantom distance (38m) on exit.
+const ROOM_MAX_DIST = {
+  hall: 5.2,
+  east: 4.2,
+  west: 4.0,
+  sanctuary: 9.0
+};
+
+// All 8 traversable doorways/portals for smooth doorway camera framing (zero jamb zoom pulsing!)
+const DOORWAY_PASSAGES = [
+  { doorId: 'gate', axis: 'z', plane: 6.5, cx: -1.75, halfW: 1.48, maxY: 3.24 },
+  { doorId: 'hallFront', axis: 'z', plane: -6.0, cx: -1.75, halfW: 1.98, maxY: 3.48 },
+  { doorId: 'hallBack', axis: 'z', plane: -13.0, cx: -10.0, halfW: .60, maxY: 2.54 },
+  { doorId: 'east', axis: 'x', plane: 4.5, cz: 2.05, halfW: 1.35, maxY: 2.96 },
+  { doorId: 'eastSide', axis: 'x', plane: 9.5, cz: -4.0, halfW: .50, maxY: 2.34 },
+  { doorId: 'west', axis: 'x', plane: -8.0, cz: -.60, halfW: 1.18, maxY: 2.82 },
+  { doorId: 'westSide', axis: 'x', plane: -13.0, cz: -.75, halfW: .55, maxY: 2.34 },
+  { doorId: null, axis: 'z', plane: -13.0, cx: 7.0, halfW: .92, maxY: 2.30 }
+];
+
 // Exact camera room bounds matching the interior door planes (porch z=-6.0..-5.0 is OUTDOORS!).
 // Each room lists its real doorway portals so walking through an open door glides smoothly with ZERO flips or snaps,
 // while once inside a room the camera stays cleanly contained inside that room!
@@ -66,7 +87,7 @@ const WALL_SLABS = [
   { minX: -10.60, maxX: -9.40, minY: 2.58, maxY: 5.20, minZ: -13.20, maxZ: -12.80 },// Hall north Back Door lintel
   { minX: -12.70, maxX: -12.30, minY: .40, maxY: 6.90, minZ: -13.20, maxZ: -5.84 }, // Hall west gable wall
   { minX: 4.30, maxX: 4.70, minY: .40, maxY: 6.90, minZ: -13.20, maxZ: -5.84 },     // Hall east gable wall
-  { minX: -12.90, maxX: 4.90, minY: 3.74, maxY: 6.95, minZ: -13.55, maxZ: -4.65 },  // Main Hall roof & eaves
+  { minX: -12.90, maxX: 4.90, minY: 3.92, maxY: 6.95, minZ: -13.55, maxZ: -4.65 },  // Main Hall roof & eaves
   { minX: -8.12, maxX: -7.88, minY: .44, maxY: 3.92, minZ: -12.72, maxZ: -9.32 },   // Interior West Study lattice divider
   { minX: .88, maxX: 2.62, minY: .44, maxY: 2.48, minZ: -11.06, maxZ: -10.14 },     // Interior 3-panel folding screen
 
@@ -79,7 +100,7 @@ const WALL_SLABS = [
   { minX: 9.30, maxX: 9.70, minY: 2.38, maxY: 3.60, minZ: -4.50, maxZ: -3.50 },     // East shop alley side door lintel
   { minX: 4.35, maxX: 9.70, minY: .30, maxY: 5.30, minZ: -5.40, maxZ: -5.00 },      // East shop north gable wall
   { minX: 4.35, maxX: 9.70, minY: .30, maxY: 5.30, minZ: 4.30, maxZ: 4.70 },        // East shop south gable wall
-  { minX: 4.10, maxX: 9.95, minY: 3.16, maxY: 5.35, minZ: -5.55, maxZ: 4.85 },      // East shop roof & eaves
+  { minX: 4.10, maxX: 9.95, minY: 3.32, maxY: 5.35, minZ: -5.55, maxZ: 4.85 },      // East shop roof & eaves
 
   // --- West Tea Kitchen (east wall split around west door z=-1.80..0.60; west wall split around westSide z=-1.30..-0.20) ---
   { minX: -8.15, maxX: -7.85, minY: .30, maxY: 3.40, minZ: -5.22, maxZ: -1.80 },    // West kitchen east wall (north of door)
@@ -90,14 +111,15 @@ const WALL_SLABS = [
   { minX: -13.25, maxX: -12.75, minY: 2.38, maxY: 3.40, minZ: -1.30, maxZ: -.20 },  // West kitchen garden side door lintel
   { minX: -13.25, maxX: -7.85, minY: .30, maxY: 5.00, minZ: -5.40, maxZ: -5.00 },   // West kitchen north gable wall
   { minX: -13.25, maxX: -7.85, minY: .30, maxY: 5.00, minZ: 3.80, maxZ: 4.20 },     // West kitchen south gable wall
-  { minX: -13.45, maxX: -7.65, minY: 2.98, maxY: 5.05, minZ: -5.55, maxZ: 4.35 },   // West kitchen roof & eaves
+  { minX: -13.45, maxX: -7.65, minY: 3.15, maxY: 5.05, minZ: -5.55, maxZ: 4.35 },   // West kitchen roof & eaves
 
   // --- Courtyard Perimeter Brick Walls, South Gate & Sanctuary Vortex Portal ---
   { minX: -13.25, maxX: -3.22, minY: 0, maxY: 3.22, minZ: 6.25, maxZ: 6.75 },       // South wall (west of gate)
   { minX: -.28, maxX: 9.75, minY: 0, maxY: 3.22, minZ: 6.25, maxZ: 6.75 },          // South wall (east of gate)
   { minX: -3.96, maxX: -3.22, minY: 0, maxY: 4.08, minZ: 6.02, maxZ: 6.98 },        // Gate west pier
   { minX: -.28, maxX: .46, minY: 0, maxY: 4.08, minZ: 6.02, maxZ: 6.98 },           // Gate east pier
-  { minX: -4.40, maxX: .90, minY: 3.26, maxY: 5.30, minZ: 5.15, maxZ: 7.85 },       // Gate roof & overhead lintel
+  { minX: -3.25, maxX: -.25, minY: 3.30, maxY: 4.20, minZ: 6.22, maxZ: 6.78 },      // Gate doorway lintel beam
+  { minX: -4.45, maxX: .95, minY: 4.18, maxY: 5.25, minZ: 5.15, maxZ: 7.85 },       // Gate high curved roof
   { minX: -13.25, maxX: -12.75, minY: 0, maxY: 3.22, minZ: -13.25, maxZ: -5.18 },   // West perimeter wall (north)
   { minX: -13.25, maxX: -12.75, minY: 0, maxY: 3.22, minZ: 3.98, maxZ: 6.75 },      // West perimeter wall (south)
   { minX: 9.25, maxX: 9.75, minY: 0, maxY: 3.22, minZ: -13.25, maxZ: -5.18 },       // East perimeter wall (north)
@@ -152,7 +174,7 @@ function isPortalOpen(portal, doors) {
 }
 
 // Intersect ray with all solid architectural wall slabs + any currently closed doors.
-function raycastWorldSlabs(ox, oy, oz, dx, dy, dz, doors, pad = .12) {
+function raycastWorldSlabs(ox, oy, oz, dx, dy, dz, doors, pad = .08) {
   let bestT = 1.0;
   for (let i = 0; i < WALL_SLABS.length; i++) {
     const t = rayBoxHit(ox, oy, oz, dx, dy, dz, WALL_SLABS[i], pad);
@@ -162,7 +184,7 @@ function raycastWorldSlabs(ox, oy, oz, dx, dy, dz, doors, pad = .12) {
     for (const d of Object.values(doors)) {
       if (!d || (d.isOpen && d.mix >= .72) || !d.blockBox) continue;
       const [x0, x1, z0, z1] = d.blockBox;
-      const t = rayBoxHit(ox, oy, oz, dx, dy, dz, { minX: x0, maxX: x1, minY: 0, maxY: 3.35, minZ: z0, maxZ: z1 }, .10);
+      const t = rayBoxHit(ox, oy, oz, dx, dy, dz, { minX: x0, maxX: x1, minY: 0, maxY: 3.35, minZ: z0, maxZ: z1 }, .08);
       if (t !== null && t < bestT) bestT = t;
     }
   }
@@ -193,9 +215,9 @@ function computeSafeArmDistance(target, rigPos, pupPos, doors) {
   }
 
   // Pass 1: Real 3D walls, roofs, partitions & closed doors (always open through open doorways!)
-  const slabT = raycastWorldSlabs(ox, oy, oz, dx, dy, dz, doors, .12);
+  const slabT = raycastWorldSlabs(ox, oy, oz, dx, dy, dz, doors, .08);
 
-  // Pass 2: Room containment with C1-continuous open-doorway threshold glide
+  // Pass 2: Room containment (solid walls & ceiling clip cleanly; OPEN doorways NEVER artificially slam shut!)
   const roomKey = getCameraRoomKey(pupPos.x, pupPos.z);
   let roomT = 1.0;
   let nearOpenDoor = false;
@@ -206,7 +228,7 @@ function computeSafeArmDistance(target, rigPos, pupPos, doors) {
       if (!isPortalOpen(p, doors)) continue;
       const pupDepth = Math.abs((p.spanAxis === 'x' ? pupPos.z : pupPos.x) - p.plane);
       const pupSpan = (p.spanAxis === 'x' ? pupPos.x : pupPos.z);
-      if (pupDepth < 1.25 && pupSpan >= p.min - .55 && pupSpan <= p.max + .55) {
+      if (pupDepth < 1.65 && pupSpan >= p.min - .65 && pupSpan <= p.max + .65) {
         nearOpenDoor = true;
         break;
       }
@@ -222,7 +244,8 @@ function computeSafeArmDistance(target, rigPos, pupPos, doors) {
       const tPlane = (coord - origin) / dir;
       if (tPlane <= .005 || tPlane >= roomT) return;
 
-      // Check if an OPEN doorway portal lies on this wall face and the ray actually goes through the open doorway!
+      // If the ray passes cleanly through an OPEN doorway portal, let it pass unobstructed!
+      // (Solid walls, lintels, roofs & closed doors are still enforced by Pass 1, and indoor zoom is capped by ROOM_MAX_DIST.)
       for (let i = 0; i < room.portals.length; i++) {
         const p = room.portals[i];
         if (p.side !== side || !isPortalOpen(p, doors)) continue;
@@ -230,19 +253,8 @@ function computeSafeArmDistance(target, rigPos, pupPos, doors) {
         if (tDoor <= 0) continue;
         const hitSpan = (p.spanAxis === 'x' ? ox + dx * tDoor : oz + dz * tDoor);
         const hitY = oy + dy * tDoor;
-        if (hitSpan >= p.min + .08 && hitSpan <= p.max - .08 && hitY <= p.maxY - .08) {
-          // Ray goes cleanly through an open doorway!
-          // At the exact doorway plane (depth = 0), match outdoor behavior identically (zero snap at ANY zoom!),
-          // then smoothly glide the doorway containment plane inward to `coord` as the puppy walks 0..1.75m inside.
-          const depth = Math.abs((p.spanAxis === 'x' ? oz : ox) - p.plane);
-          const fade = 1 - smoothstep(.04, 1.75, depth);
-          if (fade > 1e-4) {
-            const maxSpan = Math.max(1.85, dist + .25);
-            const softCoord = coord + (isMax ? fade * maxSpan : -fade * maxSpan);
-            const tSoft = (softCoord - origin) / dir;
-            if (tSoft > .005 && tSoft < roomT) roomT = tSoft;
-            return;
-          }
+        if (hitSpan >= p.min + .04 && hitSpan <= p.max - .04 && hitY <= p.maxY - .04) {
+          return;
         }
       }
       roomT = tPlane;
@@ -277,6 +289,13 @@ export class RoomCamera {
     this._desiredPos = new THREE.Vector3();
     this._lastRoomKey = null;
     this._armDist = null;
+    this._indoorCapDist = null;
+    this._lastRigDist = null;
+    this._tmpProbe = new THREE.Vector3();
+    this._tmpAheadTgt = new THREE.Vector3();
+    this._tmpAheadPup = new THREE.Vector3();
+    this._tmpSph = new THREE.Spherical();
+    this._tmpOff = new THREE.Vector3();
   }
 
   flush() {
@@ -469,6 +488,7 @@ export class RoomCamera {
       controls.target.lerpVectors(shot.targetFrom, shot.target, ease);
       this.rig.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(orbit));
       if (u === 1) this.flight = null;
+      this._lastRigDist = null;
     } else if ((this.mode === 'activity' && this.item) || this.mode === 'follow') {
       const p = pet.cat.root.position;
       let desired;
@@ -489,16 +509,27 @@ export class RoomCamera {
       this.rig.position.add(delta);
 
       // Gentle indoor ceiling pitch assist when user zoomed high up before puppy walked indoors
+      // (Adjusts polar angle phi ONLY, preserving orbit radius so apparent puppy size stays steady!)
       if (this.mode === 'follow' && !this.dragging) {
         const roomKey = getCameraRoomKey(p.x, p.z);
         if (roomKey && roomKey !== 'sanctuary') {
           const room = ROOM_VOLUMES[roomKey];
-          const curOff = this.rig.position.clone().sub(controls.target);
-          if (this.rig.position.y > room.maxY) {
-            curOff.y = THREE.MathUtils.lerp(curOff.y, Math.max(.35, room.maxY - controls.target.y - .15), 1 - Math.exp(-dt * 3.5));
-            this.rig.position.copy(controls.target).add(curOff);
+          const curOff = this._tmpOff.copy(this.rig.position).sub(controls.target);
+          const curR = curOff.length();
+          if (curR > .2 && this.rig.position.y > room.maxY) {
+            const maxDy = Math.max(.22, room.maxY - controls.target.y - .14);
+            const targetCosPhi = THREE.MathUtils.clamp(maxDy / curR, .04, .98);
+            const targetPhi = Math.min(controls.maxPolarAngle, Math.acos(targetCosPhi));
+            this._tmpSph.setFromVector3(curOff);
+            if (targetPhi > this._tmpSph.phi) {
+              this._tmpSph.phi = THREE.MathUtils.lerp(this._tmpSph.phi, targetPhi, 1 - Math.exp(-dt * 4.0));
+              this.rig.position.copy(controls.target).add(curOff.setFromSpherical(this._tmpSph));
+            }
           }
         }
+        // Smooth doorway whisker assist: glide azimuth/pitch gently around open doorjambs/lintels
+        // at CONSTANT orbit radius so walking through any door NEVER zooms in then back out!
+        this._assistDoorwayFraming(dt, p, controls.target, pet.world?.doors);
       }
     }
 
@@ -507,14 +538,194 @@ export class RoomCamera {
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -17.4, 17.4);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, pet.falling ? -2.8 : .22, 6.5);
 
-    // Close-up zoom allowed everywhere so default hero framing (~1.3m) and small rooms feel intimate & responsive!
+    // Close-up zoom allowed everywhere; indoors, cap zoom-out cleanly to the room's actual wall/size
+    // so scrolling out indoors NEVER secretly accumulates 38m of phantom distance!
     const followConstrained = pet.followPet && !pet.skyView;
     controls.minDistance = followConstrained ? .78 : 1.4;
-    controls.maxDistance = 38;
+    const pupPos = pet.cat.root.position;
+    const roomKeyNow = followConstrained ? getCameraRoomKey(pupPos.x, pupPos.z) : null;
+    if (followConstrained && roomKeyNow && ROOM_MAX_DIST[roomKeyNow]) {
+      const hardMax = ROOM_MAX_DIST[roomKeyNow];
+      const curRigDist = this.rig.position.distanceTo(controls.target);
+      const wallLimit = this._indoorWallLimit(controls.target, this.rig.position, pupPos, hardMax, pet.world?.doors);
+      const prevDist = this._lastRigDist;
+      const zoomedOut = prevDist !== null && curRigDist > prevDist + 1e-4;
+      const zoomedIn = prevDist !== null && curRigDist < prevDist - 1e-4;
+
+      if (zoomedOut) {
+        // Actively zooming OUT indoors: stop cleanly at the current room wall/size bound!
+        // Never allow hidden phantom scroll distance beyond what fits inside the room.
+        const stopDist = Math.min(hardMax, Math.max(controls.minDistance, wallLimit));
+        if (curRigDist > stopDist) {
+          this._tmpOff.copy(this.rig.position).sub(controls.target).setLength(stopDist);
+          this.rig.position.copy(controls.target).add(this._tmpOff);
+        }
+        controls.maxDistance = stopDist;
+        this._indoorCapDist = stopDist;
+      } else if (zoomedIn) {
+        // Actively zooming IN while pinned closer than rigDist: apply zoom directly from rendered arm
+        if (this._armDist !== null && prevDist > this._armDist + .08) {
+          const factor = curRigDist / Math.max(prevDist, .01);
+          const nextDist = Math.max(controls.minDistance, this._armDist * factor);
+          this._tmpOff.copy(this.rig.position).sub(controls.target).setLength(nextDist);
+          this.rig.position.copy(controls.target).add(this._tmpOff);
+        }
+        controls.maxDistance = Math.max(hardMax, this.rig.position.distanceTo(controls.target));
+      } else if (curRigDist > hardMax + .02) {
+        // Walked indoors from a far outdoor zoom: smoothly glide maxDistance down to room size (monotonic, no pop on exit!)
+        const startCap = this._indoorCapDist !== null ? Math.min(this._indoorCapDist, curRigDist) : curRigDist;
+        this._indoorCapDist = THREE.MathUtils.lerp(startCap, hardMax, 1 - Math.exp(-dt * 4.2));
+        if (this._indoorCapDist < hardMax + .02) this._indoorCapDist = hardMax;
+        controls.maxDistance = this._indoorCapDist;
+      } else {
+        this._indoorCapDist = hardMax;
+        controls.maxDistance = hardMax;
+      }
+    } else {
+      this._indoorCapDist = null;
+      controls.maxDistance = 38;
+    }
 
     controls.dampingFactor = 1 - Math.exp(-dt * 9);
     controls.update(dt);
+    this._lastRigDist = this.rig.position.distanceTo(controls.target);
     this.render(false, dt);
+  }
+
+  _indoorWallLimit(tgt, rigPos, pupPos, hardMax, doors) {
+    this._tmpOff.copy(rigPos).sub(tgt);
+    const len = this._tmpOff.length();
+    if (len < 1e-4) return hardMax;
+    this._tmpProbe.copy(tgt).addScaledVector(this._tmpOff, hardMax / len);
+    const res = computeSafeArmDistance(tgt, this._tmpProbe, pupPos, doors);
+    return Math.min(hardMax, res.safeDist);
+  }
+
+  _assistDoorwayFraming(dt, pupPos, tgt, doors) {
+    const pet = this.pet;
+    const controls = pet.controls;
+    if (controls.autoRotate) return;
+
+    // Find if puppy is traversing near any OPEN doorway/portal
+    let activeDoor = null;
+    for (let i = 0; i < DOORWAY_PASSAGES.length; i++) {
+      const p = DOORWAY_PASSAGES[i];
+      if (!isPortalOpen(p, doors)) continue;
+      const normalDist = Math.abs((p.axis === 'z' ? pupPos.z : pupPos.x) - p.plane);
+      const lateralDist = Math.abs((p.axis === 'z' ? pupPos.x - p.cx : pupPos.z - p.cz));
+      if (normalDist < 2.85 && lateralDist < p.halfW + 1.05) {
+        activeDoor = p;
+        break;
+      }
+    }
+    if (!activeDoor) return;
+
+    const velSq = pet.moveVelocity.x * pet.moveVelocity.x + pet.moveVelocity.z * pet.moveVelocity.z;
+    const curRes = computeSafeArmDistance(tgt, this.rig.position, pupPos, doors);
+    const curRatio = curRes.dist > 1e-4 ? curRes.safeDist / curRes.dist : 1;
+
+    // Look 0.55m and 1.15m ahead along walking velocity so even 90°–110° oblique angles start
+    // gliding smoothly around narrow side-door jambs BEFORE touching the adjacent wall!
+    let aheadRatio = curRatio;
+    const hasVel = velSq > .015;
+    let vxDir = 0, vzDir = 0;
+    if (hasVel) {
+      const invV = 1 / Math.sqrt(velSq);
+      vxDir = pet.moveVelocity.x * invV;
+      vzDir = pet.moveVelocity.z * invV;
+      for (const lead of [.55, 1.15]) {
+        const ax = vxDir * lead;
+        const az = vzDir * lead;
+        this._tmpAheadTgt.set(tgt.x + ax, tgt.y, tgt.z + az);
+        this._tmpAheadPup.set(pupPos.x + ax, pupPos.y, pupPos.z + az);
+        this._tmpProbe.set(this.rig.position.x + ax, this.rig.position.y, this.rig.position.z + az);
+        const aheadRes = computeSafeArmDistance(this._tmpAheadTgt, this._tmpProbe, this._tmpAheadPup, doors);
+        const r = aheadRes.dist > 1e-4 ? aheadRes.safeDist / aheadRes.dist : 1;
+        if (r < aheadRatio) aheadRatio = r;
+      }
+    }
+
+    const baseScore = Math.min(curRatio, aheadRatio);
+    // Only engage when camera ray is actually obstructed (or about to graze a jamb/lintel while moving)
+    if (baseScore >= .96 || (!hasVel && curRatio >= .96)) return;
+
+    this._tmpOff.copy(this.rig.position).sub(tgt);
+    this._tmpSph.setFromVector3(this._tmpOff);
+    const baseRadius = this._tmpSph.radius;
+    const basePhi = this._tmpSph.phi;
+    const baseTheta = this._tmpSph.theta;
+    if (baseRadius < .5) return;
+
+    const evalAngle = (th, ph) => {
+      this._tmpSph.set(baseRadius, ph, th);
+      this._tmpOff.setFromSpherical(this._tmpSph);
+      this._tmpProbe.copy(tgt).add(this._tmpOff);
+      const rNow = computeSafeArmDistance(tgt, this._tmpProbe, pupPos, doors);
+      let ratio = rNow.dist > 1e-4 ? rNow.safeDist / rNow.dist : 1;
+      if (hasVel) {
+        for (const lead of [.55, 1.15]) {
+          const ax = vxDir * lead;
+          const az = vzDir * lead;
+          this._tmpAheadTgt.set(tgt.x + ax, tgt.y, tgt.z + az);
+          this._tmpAheadPup.set(pupPos.x + ax, pupPos.y, pupPos.z + az);
+          this._tmpProbe.copy(this._tmpAheadTgt).add(this._tmpOff);
+          const rAhead = computeSafeArmDistance(this._tmpAheadTgt, this._tmpProbe, this._tmpAheadPup, doors);
+          const aRatio = rAhead.dist > 1e-4 ? rAhead.safeDist / rAhead.dist : 1;
+          if (aRatio < ratio) ratio = aRatio;
+        }
+      }
+      return ratio;
+    };
+
+    let bestTheta = baseTheta;
+    let bestPhi = basePhi;
+    let bestScore = baseScore;
+    let bestClear = baseScore;
+
+    const yawSteps = [.16, -.16, .32, -.32, .50, -.50, .72, -.72, .96, -.96, 1.24, -1.24, 1.56, -1.56, 1.92, -1.92];
+    for (let i = 0; i < yawSteps.length; i++) {
+      const dTh = yawSteps[i];
+      const clear = evalAngle(baseTheta + dTh, basePhi);
+      const score = clear - Math.abs(dTh) * .072;
+      if (score > bestScore) {
+        bestScore = score;
+        bestClear = clear;
+        bestTheta = baseTheta + dTh;
+        bestPhi = basePhi;
+      }
+      if (clear >= .995 && Math.abs(dTh) <= .52) break;
+    }
+
+    // If pure yaw still clips an overhead lintel/eave, test modest pitch ducking while keeping radius constant!
+    if (bestClear < .94) {
+      const phiSteps = [.18, .36, .54];
+      const subYaws = [0, .24, -.24, .52, -.52, .88, -.88, 1.28, -1.28, 1.72, -1.72];
+      for (let pi = 0; pi < phiSteps.length; pi++) {
+        const candPhi = Math.min(controls.maxPolarAngle, basePhi + phiSteps[pi]);
+        if (candPhi <= basePhi + .02) continue;
+        for (let yi = 0; yi < subYaws.length; yi++) {
+          const dTh = subYaws[yi];
+          const clear = evalAngle(baseTheta + dTh, candPhi);
+          const score = clear - Math.abs(dTh) * .072 - (candPhi - basePhi) * .12;
+          if (score > bestScore) {
+            bestScore = score;
+            bestClear = clear;
+            bestTheta = baseTheta + dTh;
+            bestPhi = candPhi;
+          }
+        }
+      }
+    }
+
+    if (bestClear > baseScore + .03) {
+      const urgent = baseScore < .86;
+      const rate = 1 - Math.exp(-dt * (urgent ? 7.4 : 5.6));
+      const maxAngStep = (urgent ? 3.8 : 2.6) * dt;
+      const dTh = THREE.MathUtils.clamp(angle(bestTheta - baseTheta) * rate, -maxAngStep, maxAngStep);
+      const dPh = THREE.MathUtils.clamp((bestPhi - basePhi) * rate, -maxAngStep * .75, maxAngStep * .75);
+      this._tmpSph.set(baseRadius, THREE.MathUtils.clamp(basePhi + dPh, controls.minPolarAngle, controls.maxPolarAngle), baseTheta + dTh);
+      this.rig.position.copy(tgt).add(this._tmpOff.setFromSpherical(this._tmpSph));
+    }
   }
 
   render(snap = false, dt = 1 / 60) {
@@ -549,16 +760,18 @@ export class RoomCamera {
         } else {
           const diff = res.safeDist - this._armDist;
           if (diff < 0) {
-            // Pull in smoothly with velocity cap (~9.5 m/s -> <=0.16m/frame) so doorjamb corners NEVER snap!
-            const step = Math.min(-diff, Math.max(-diff * (1 - Math.exp(-dt * 14)), 0), (this.dragging ? 11.5 : 9.2) * dt);
+            // Pull in smoothly (instant containment during manual orbit drag so walls never clip!)
+            const step = this.dragging
+              ? -diff
+              : Math.min(-diff, Math.max(-diff * (1 - Math.exp(-dt * 11.5)), 0), 7.8 * dt);
             this._armDist -= step;
           } else {
-            // Glide smoothly back out once past the wall/doorway
-            const step = Math.min(diff, diff * (1 - Math.exp(-dt * 7.5)), 6.5 * dt);
+            // Glide smoothly back out once clear of a wall
+            const step = Math.min(diff, diff * (1 - Math.exp(-dt * 6.5)), 5.4 * dt);
             this._armDist += step;
           }
-          // Strictly contain inside enclosing room walls during live orbit or once safely inside a room!
-          if (res.roomKey && (this.dragging || !res.nearOpenDoor)) {
+          // Strictly contain inside solid enclosing room walls during live manual orbit drag
+          if (res.roomKey && this.dragging) {
             this._armDist = Math.min(this._armDist, res.roomLimitDist);
           }
         }

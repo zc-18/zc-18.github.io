@@ -190,13 +190,22 @@ export class RoomNavigation {
               ez /= d;
             }
             const push = minD - d;
-            const cand = new THREE.Vector3(position.x + ex * push, position.y, position.z + ez * push);
-            if (this.isFree(cand, radius, { unbounded: true, respectDoors: false })) {
-              position.x = cand.x;
-              position.z = cand.z;
-              position.y = this.yAt(position.x, position.z);
-              hitAny = true;
-              moved = true;
+            const angles = [0, .6, -.6, 1.2, -1.2, Math.PI / 2, -Math.PI / 2];
+            for (let ai = 0; ai < angles.length; ai++) {
+              const a = angles[ai];
+              const ca = Math.cos(a), sa = Math.sin(a);
+              const px = ex * ca - ez * sa;
+              const pz = ex * sa + ez * ca;
+              const step = ai === 0 ? push : push * 1.25;
+              const cand = new THREE.Vector3(position.x + px * step, position.y, position.z + pz * step);
+              if (this.isFree(cand, radius, { unbounded: true, respectDoors: false })) {
+                position.x = cand.x;
+                position.z = cand.z;
+                position.y = this.yAt(position.x, position.z);
+                hitAny = true;
+                moved = true;
+                break;
+              }
             }
           }
         }
