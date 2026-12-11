@@ -1840,7 +1840,7 @@ export class RoomPlay {
         const distXZ = Math.hypot(position.x - task.approach.x, position.z - task.approach.z);
         const desired = Math.atan2(task.focus.x - position.x, task.focus.z - position.z);
         const turn = Math.atan2(Math.sin(desired - pet.cat.root.rotation.y), Math.cos(desired - pet.cat.root.rotation.y));
-        if ((distXZ < .30 && Math.abs(turn) < .30) || pet.time - task.start > 18) {
+        if ((distXZ < .30 && Math.abs(turn) < .30) || pet.time - task.start > 30) {
           task.stage = 'push';
           task.pushStart = pet.time;
           pet.marker.visible = false;
@@ -1915,7 +1915,7 @@ export class RoomPlay {
             pet.world.spawnFootSplash(position.x, position.z, 1.15, pet.time);
           }
         }
-      } else if (pet.time - this.startedWalking > 45) {
+      } else if (pet.time - this.startedWalking > 75) {
         this.interrupt(() => pet.setState('idle', 3));
         pet.toast('前路被雨雾挡住啦，换个去处逛逛吧');
       }
@@ -2020,7 +2020,7 @@ export class RoomPlay {
     button.setAttribute('aria-pressed', String(audio.enabled));
     button.textContent = audio.status === 'error' ? '重试' : audio.enabled ? '静音' : '声音';
     button.title = (audio.current?.track.title || '雨夜留声机') + ' · ' + ({
-      off: '已关闭', loading: '加载中', playing: '播放中', paused: '已暂停', error: '播放失败'
+      off: '已关闭', loading: '加载中', playing: '播放中', paused: audio.enabled ? '已开启 · 轻点画面开始播放' : '已暂停', error: '播放失败'
     }[audio.status] || '');
   }
 

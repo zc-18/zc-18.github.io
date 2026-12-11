@@ -3,25 +3,49 @@ export const TRACKS = [
   { id: 'night', title: 'Dream Culture · 听雨深巷', file: 'dream-culture.m4a', isrc: 'USUAN1300046' }
 ];
 
-// No media, context, request or autoplay before an explicit user gesture.
+// Audio defaults to enabled when entering the courtyard; if browser autoplay blocks initial playback,
+// it stays enabled and unlocks seamlessly on the first pointer/key gesture.
 // Music streams locally; subtle procedural rain ambience & UI chimes share the same gain.
 export class RoomAudio {
   constructor(onChange = () => {}) {
     this.onChange = onChange;
-    this.enabled = false;
+    this.enabled = true;
     this.active = false;
     this.playing = false;
-    this.status = 'off';
+    this.status = 'paused';
+    this.night = true;
     this.volume = .35;
     this.selection = 'auto';
     this.channels = new Map();
     this.revision = 0;
     this.rainMix = 1;
+    this._unlockCleanup = null;
     try {
       const saved = JSON.parse(localStorage.getItem('cl-pet-audio-v1'));
       if (Number.isFinite(saved?.volume)) this.volume = Math.max(0, Math.min(1, saved.volume));
       if (['auto', 'day', 'night'].includes(saved?.selection)) this.selection = saved.selection;
     } catch (_) { /* Playback does not depend on storage. */ }
+  }
+
+  _unbindUnlock() {
+    if (this._unlockCleanup) {
+      this._unlockCleanup();
+      this._unlockCleanup = null;
+    }
+  }
+
+  _bindUnlock() {
+    if (this._unlockCleanup) return;
+    const retry = () => {
+      this._unbindUnlock();
+      if (this.enabled && this.active) this.reconcile();
+    };
+    window.addEventListener('pointerdown', retry, { capture: true, once: true });
+    window.addEventListener('keydown', retry, { capture: true, once: true });
+    this._unlockCleanup = () => {
+      window.removeEventListener('pointerdown', retry, { capture: true });
+      window.removeEventListener('keydown', retry, { capture: true });
+    };
   }
 
   notify() { this.onChange(this); }
@@ -138,6 +162,7 @@ export class RoomAudio {
   reconcile() {
     const revision = ++this.revision;
     if (!this.enabled || !this.active) {
+      this._unbindUnlock();
       for (const channel of this.channels.values()) { channel.media.pause(); channel.stopAt = 0; }
       if (this.rainGain && this.context) {
         this.rainGain.gain.setTargetAtTime(0, this.context.currentTime, .15);
@@ -146,6 +171,12 @@ export class RoomAudio {
       this.playing = false;
       this.status = this.enabled ? 'paused' : 'off';
       this.notify();
+      return;
+    }
+    try {
+      this.init();
+    } catch (_) {
+      this.fail();
       return;
     }
     const id = this.selection === 'auto' ? (this.night ? 'night' : 'day') : this.selection;
@@ -157,6 +188,7 @@ export class RoomAudio {
     const resume = this.context.resume(), play = next.media.play();
     Promise.all([resume, play]).then(() => {
       if (revision !== this.revision || !this.active || !this.enabled) return;
+      this._unbindUnlock();
       const now = this.context.currentTime;
       for (const channel of this.channels.values()) {
         channel.gain.gain.cancelScheduledValues(now);
@@ -169,8 +201,17 @@ export class RoomAudio {
       this.status = 'playing';
       this.playing = true;
       this.notify();
-    }).catch(() => {
-      if (revision === this.revision) this.fail();
+    }).catch(err => {
+      if (revision !== this.revision || !this.active || !this.enabled) return;
+      if (err?.name === 'AbortError') return;
+      if (err?.name === 'NotAllowedError' || this.context?.state === 'suspended') {
+        this.playing = false;
+        this.status = 'paused';
+        this._bindUnlock();
+        this.notify();
+        return;
+      }
+      this.fail();
     });
   }
 

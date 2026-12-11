@@ -715,8 +715,11 @@ export function buildShelf(B, F, w, h, d, rows, cols, color, slotFn, x = 0, y = 
   if (slotFn) {
     const cw = (w - .06) / cols, rh = (h - .12) / rows;
     for (let r = 0; r < rows; r++) {
+      const plankOffset = r > 0 ? .048 : 0;
+      const slotY = y + .06 + rh * r + plankOffset;
+      const clearH = rh - plankOffset;
       for (let c = 0; c < cols; c++) {
-        slotFn(B, F, x - w / 2 + .03 + cw * (c + .5), y + .06 + rh * r, z, cw, rh, r, c);
+        slotFn(B, F, x - w / 2 + .03 + cw * (c + .5), slotY, z, cw, clearH, r, c);
       }
     }
   }

@@ -71,10 +71,10 @@ export const INTERACTIVE_BOOKS = [
     location: '正厅北藏书架',
     color: 0x24467a,
     accent: '#5ceeff',
-    pos: [-4.68, 1.54, -12.32],
+    pos: [-5.00, 1.193, -12.425],
     ry: 0,
-    pullDir: [0, .06, .48],
-    approach: [-4.68, .44, -11.35],
+    pullDir: [0, .06, .42],
+    approach: [-5.00, .44, -11.35],
     link: '/categories/CC%E9%93%BE/',
     linkLabel: '去博客看 CC链 系列 ↗',
     pages: [
@@ -105,10 +105,10 @@ export const INTERACTIVE_BOOKS = [
     location: '正厅东藏书架',
     color: 0x7a2632,
     accent: '#ff8cc8',
-    pos: [1.18, 1.54, -12.32],
+    pos: [.653, 1.193, -12.425],
     ry: 0,
-    pullDir: [0, .06, .48],
-    approach: [1.18, .44, -11.35],
+    pullDir: [0, .06, .42],
+    approach: [.65, .44, -11.35],
     link: '/categories/FastJson/',
     linkLabel: '阅读 FastJson 专栏 ↗',
     pages: [
@@ -139,10 +139,10 @@ export const INTERACTIVE_BOOKS = [
     location: '西斋红木书架',
     color: 0x265947,
     accent: '#ffd078',
-    pos: [-11.86, 1.50, -9.85],
+    pos: [-11.970, 1.620, -10.1175],
     ry: Math.PI / 2,
-    pullDir: [.46, .06, 0],
-    approach: [-10.95, .44, -9.85],
+    pullDir: [.40, .06, 0],
+    approach: [-10.95, .44, -10.12],
     link: null,
     pages: [
       {
@@ -172,10 +172,10 @@ export const INTERACTIVE_BOOKS = [
     location: '西斋古籍架',
     color: 0x452c78,
     accent: '#b594ff',
-    pos: [-11.86, 1.50, -8.72],
+    pos: [-11.970, 1.084, -9.0825],
     ry: Math.PI / 2,
-    pullDir: [.46, .06, 0],
-    approach: [-10.95, .44, -8.72],
+    pullDir: [.40, .06, 0],
+    approach: [-10.95, .44, -9.08],
     link: null,
     pages: [
       {
@@ -205,10 +205,10 @@ export const INTERACTIVE_BOOKS = [
     location: '东厢茶寮书阁',
     color: 0x1c4f66,
     accent: '#4ef2ff',
-    pos: [8.84, 1.48, 3.12],
+    pos: [8.965, 1.578, 3.350],
     ry: -Math.PI / 2,
-    pullDir: [-.46, .06, 0],
-    approach: [7.95, .34, 3.12],
+    pullDir: [-.40, .06, 0],
+    approach: [7.95, .34, 3.35],
     link: '/categories/Langchain%E5%BC%80%E5%8F%91/',
     linkLabel: '查看 LangChain 实战 ↗',
     pages: [
@@ -239,10 +239,10 @@ export const INTERACTIVE_BOOKS = [
     location: '西厢暖炉藏书阁',
     color: 0x6e4a22,
     accent: '#ffcf70',
-    pos: [-12.30, 1.44, -3.12],
+    pos: [-12.430, 1.558, -3.300],
     ry: Math.PI / 2,
-    pullDir: [.46, .06, 0],
-    approach: [-11.35, .34, -3.12],
+    pullDir: [.40, .06, 0],
+    approach: [-11.35, .34, -3.30],
     link: '/categories/%E8%8B%8D%E7%A9%B9%E5%A4%96%E5%8D%96%E5%AE%9E%E6%88%98/',
     linkLabel: '翻阅后端实战笔记 ↗',
     pages: [
@@ -388,7 +388,7 @@ export function buildSecretSanctuary(ctx) {
   const portalLight = new THREE.PointLight(0x5ee4ff, 26, 11, 2);
   portalLight.position.set(px, 1.5, pz);
   scene.add(portalLight);
-  addProxy(px, .1, pz, 1.75, 2.2, .7, {
+  addProxy(px, .12, pz, 1.66, 2.12, .24, {
     secretProp: 'portal',
     activityTitle: '穿越赛博虫洞 · 进入友链星渊'
   });
@@ -484,14 +484,36 @@ export function buildSecretSanctuary(ctx) {
 
   armillary.add(r1, r2, r3, coreOct, coreHalo);
   dyn.add(armillary);
-  disposables.push(
-    armGoldMat, armCyanMat, armCoreMat, coreHalo.material,
-    r1.geometry, r2.geometry, r3.geometry, coreOct.geometry, miniSatGeo
-  );
-  addProxy(scx, .15, scz, 1.15, 1.95, 1.15, {
+
+  // Tight shape-matched armillary hit targets (compact core + actual spinning rings + low lotus basin)
+  // so clicking friend-link avatars near or behind the armillary is NEVER hijacked by an oversized box!
+  const armUserData = {
     secretProp: 'armillary',
     activityTitle: '赛博浑天仪 · 点亮星象共振'
-  });
+  };
+  r1.userData = armUserData;
+  r2.userData = armUserData;
+  r3.userData = armUserData;
+  coreOct.userData = armUserData;
+  const armCoreHitGeo = new THREE.SphereGeometry(.22, 12, 10);
+  const armCoreHit = new THREE.Mesh(armCoreHitGeo, proxyMat);
+  armCoreHit.userData = armUserData;
+  armCoreHit.layers.set(1);
+  armillary.add(armCoreHit);
+
+  const basinHitGeo = new THREE.CylinderGeometry(.49, .56, .44, 16);
+  const basinHit = new THREE.Mesh(basinHitGeo, proxyMat);
+  basinHit.position.set(scx, .22, scz);
+  basinHit.userData = armUserData;
+  basinHit.layers.set(1);
+  scene.add(basinHit);
+  extraHitProxies.push(armCoreHit, r1, r2, r3, coreOct, basinHit);
+
+  disposables.push(
+    armGoldMat, armCyanMat, armCoreMat, coreHalo.material,
+    r1.geometry, r2.geometry, r3.geometry, coreOct.geometry, miniSatGeo,
+    armCoreHitGeo, basinHitGeo
+  );
 
   // =========================================================================
   // 4. 3D SURPRISE #2: CRYSTAL WISHING TREE & KONGMING SKY LANTERN LAUNCHER (5.40, -5.92)
@@ -526,7 +548,7 @@ export function buildSecretSanctuary(ctx) {
     B.box('paint', .035, .16, .012, tip[0], tip[1] - .22, tip[2], { color: 0xe64a38 });
     B.box('neonD', .022, .022, .022, tip[0], tip[1] - .24, tip[2], { color: 0xffd870, mul: 2.2 });
   }
-  addProxy(wtx, 0, wtz, 1.05, 2.25, 1.05, {
+  addProxy(wtx, 0, wtz, .84, 2.12, .84, {
     secretProp: 'wishingTree',
     activityTitle: '星光祈愿晶树 · 放飞孔明灯'
   });
@@ -624,7 +646,7 @@ export function buildSecretSanctuary(ctx) {
   crankPivot.traverse(o => o.layers.set(1));
   dyn.add(crankPivot);
   disposables.push(crankMat, cBar.geometry, cKnob.geometry);
-  addProxy(gx, 0, gz, .92, 2.0, .92, {
+  addProxy(gx, 0, gz, .76, 1.96, .76, {
     secretProp: 'gachapon',
     activityTitle: '听雨祈运机 · 摇一枚彩蛋签'
   });
@@ -637,11 +659,18 @@ export function buildSecretSanctuary(ctx) {
   const backSealGeo = new THREE.CircleGeometry(.29, 28);
   const haloRingGeo = new THREE.TorusGeometry(.345, .014, 8, 36);
   const namePlaneGeo = new THREE.PlaneGeometry(.76, .24);
-  disposables.push(medallionGeo, backSealGeo, haloRingGeo, namePlaneGeo);
+  const avatarHitGeo = new THREE.CylinderGeometry(.38, .38, .12, 24);
+  avatarHitGeo.rotateX(Math.PI / 2);
+  const pedestalHitGeo = new THREE.CylinderGeometry(.30, .33, .76, 12);
+  disposables.push(medallionGeo, backSealGeo, haloRingGeo, namePlaneGeo, avatarHitGeo, pedestalHitGeo);
 
   for (let i = 0; i < FRIEND_LINKS.length; i++) {
     const f = FRIEND_LINKS[i];
     const [fx, fy, fz] = f.pos;
+    const friendUserData = {
+      friendKey: f.key,
+      activityTitle: `友链 · ${f.name}（点击拜访）`
+    };
 
     // Carved hexagonal obsidian-and-gold shrine pedestal
     B.cyl('stone', .28, .32, .10, fx, fy, fz, { seg: 6, color: 2436426, uv: 2 });
@@ -654,6 +683,7 @@ export function buildSecretSanctuary(ctx) {
     const floatGrp = new THREE.Group();
     floatGrp.position.set(fx, 1.38, fz);
     floatGrp.rotation.y = f.ry;
+    floatGrp.userData = friendUserData;
 
     const avTex = tex('friendAvatarTex', f.key, f.name, f.accent);
     const avMat = new THREE.MeshBasicMaterial({
@@ -661,12 +691,19 @@ export function buildSecretSanctuary(ctx) {
     });
     const frontFace = new THREE.Mesh(medallionGeo, avMat);
     frontFace.position.z = .012;
+    frontFace.userData = friendUserData;
     const backFace = new THREE.Mesh(backSealGeo, avMat);
     backFace.position.z = -.012;
     backFace.rotation.y = Math.PI;
+    backFace.userData = friendUserData;
 
     const ringMat = new THREE.MeshBasicMaterial({ color: f.accentHex, toneMapped: false });
     const ringMesh = new THREE.Mesh(haloRingGeo, ringMat);
+    ringMesh.userData = friendUserData;
+
+    // Tight disc hit proxy inside floatGrp so clicking anywhere on the levitating avatar/bezel hits cleanly
+    const avatarHit = new THREE.Mesh(avatarHitGeo, proxyMat);
+    avatarHit.userData = friendUserData;
 
     const glowSp = new THREE.Sprite(new THREE.SpriteMaterial({
       map: T.glow, color: f.accentHex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .45
@@ -677,27 +714,198 @@ export function buildSecretSanctuary(ctx) {
     const npMat = new THREE.MeshBasicMaterial({ map: npTex, transparent: true, side: THREE.DoubleSide, toneMapped: false });
     const npMesh = new THREE.Mesh(namePlaneGeo, npMat);
     npMesh.position.set(0, -.46, .04);
+    npMesh.userData = friendUserData;
 
-    floatGrp.add(frontFace, backFace, ringMesh, glowSp, npMesh);
+    floatGrp.add(frontFace, backFace, ringMesh, avatarHit, glowSp, npMesh);
     floatGrp.traverse(o => o.layers.set(1));
     dyn.add(floatGrp);
     disposables.push(avMat, ringMat, glowSp.material, npMat);
 
-    addProxy(fx, .20, fz, .78, 1.72, .78, {
-      friendKey: f.key,
-      activityTitle: `友链 · ${f.name}（点击拜访）`
-    });
+    // Separate tight cylinder hit proxy for the stone pillar so foreground boxes never steal clicks behind them
+    const pedestalHit = new THREE.Mesh(pedestalHitGeo, proxyMat);
+    pedestalHit.position.set(fx, fy + .38, fz);
+    pedestalHit.userData = friendUserData;
+    pedestalHit.layers.set(1);
+    scene.add(pedestalHit);
+    extraHitProxies.push(avatarHit, frontFace, backFace, ringMesh, npMesh, pedestalHit);
+
     friendShrines.push({ friend: f, floatGrp, ringMesh, baseY: 1.38, ph: i * 1.25 });
   }
 
   // =========================================================================
   // 7. SIX INTERACTIVE PULL-OUT 3D BOOKSHELF BOOKS (可抽出翻阅的 3D 藏书!)
   // =========================================================================
+  const makeBookTexture = (w, h, drawFn) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    drawFn(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    disposables.push(t);
+    return t;
+  };
+
+  const makePageEdgeTex = () => makeBookTexture(128, 256, (g, w, h) => {
+    g.fillStyle = '#f3e8d0';
+    g.fillRect(0, 0, w, h);
+    for (let x = 2; x < w; x += 4) {
+      g.fillStyle = x % 8 === 0 ? 'rgba(130, 98, 56, 0.22)' : 'rgba(165, 130, 82, 0.12)';
+      g.fillRect(x, 0, 1.5, h);
+    }
+    const edgeGrad = g.createLinearGradient(0, 0, w, 0);
+    edgeGrad.addColorStop(0, 'rgba(92, 66, 36, 0.28)');
+    edgeGrad.addColorStop(.12, 'rgba(92, 66, 36, 0)');
+    edgeGrad.addColorStop(.88, 'rgba(92, 66, 36, 0)');
+    edgeGrad.addColorStop(1, 'rgba(92, 66, 36, 0.28)');
+    g.fillStyle = edgeGrad;
+    g.fillRect(0, 0, w, h);
+  });
+
+  const makeBookSpineTex = cfg => {
+    const baseHex = '#' + cfg.color.toString(16).padStart(6, '0');
+    return makeBookTexture(128, 512, (g, w, h) => {
+      g.fillStyle = baseHex;
+      g.fillRect(0, 0, w, h);
+      // Silk brocade weave texture
+      g.fillStyle = 'rgba(255,255,255,0.06)';
+      for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2);
+      g.fillStyle = 'rgba(0,0,0,0.22)';
+      g.fillRect(0, 0, 10, h);
+      g.fillRect(w - 10, 0, 10, h);
+      // Gold top & bottom spine bands
+      g.fillStyle = '#e8c474';
+      for (const gy of [36, 54, h - 54, h - 36]) g.fillRect(10, gy, w - 20, 6);
+      // Vertical cream xuan-paper calligraphy title slip
+      g.fillStyle = '#f7eed8';
+      g.fillRect(26, 86, w - 52, 276);
+      g.strokeStyle = '#c9a252';
+      g.lineWidth = 4;
+      g.strokeRect(30, 90, w - 60, 268);
+      // Vertical title text
+      const chars = [...cfg.shortTitle.slice(0, 6)];
+      const fontSize = chars.length > 5 ? 30 : 36;
+      g.fillStyle = '#1d1612';
+      g.font = `700 ${fontSize}px ${FONT_KAI}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const step = Math.min(44, 224 / Math.max(1, chars.length));
+      const startY = 224 - ((chars.length - 1) * step) / 2;
+      chars.forEach((ch, idx) => g.fillText(ch, w / 2, startY + idx * step));
+      // Tiny vermilion seal chop below title
+      g.fillStyle = '#b9312a';
+      g.fillRect(w / 2 - 15, 384, 30, 30);
+      g.strokeStyle = '#f4d9a6';
+      g.lineWidth = 2;
+      g.strokeRect(w / 2 - 12, 387, 24, 24);
+      // Subtle glowing accent dot at upper spine
+      g.fillStyle = cfg.accent;
+      g.beginPath();
+      g.arc(w / 2, 20, 6, 0, TAU);
+      g.fill();
+    });
+  };
+
+  const makeBookCoverTex = cfg => {
+    const baseHex = '#' + cfg.color.toString(16).padStart(6, '0');
+    return makeBookTexture(384, 512, (g, w, h) => {
+      g.fillStyle = baseHex;
+      g.fillRect(0, 0, w, h);
+      // Subtle silk diamond brocade pattern
+      g.strokeStyle = 'rgba(255, 232, 184, 0.09)';
+      g.lineWidth = 1.5;
+      for (let y = -w; y < h + w; y += 26) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + w); g.stroke();
+        g.beginPath(); g.moveTo(w, y); g.lineTo(0, y + w); g.stroke();
+      }
+      // Double gold ornamental border frame
+      g.strokeStyle = '#e4be6c';
+      g.lineWidth = 6;
+      g.strokeRect(20, 20, w - 40, h - 40);
+      g.lineWidth = 2;
+      g.strokeRect(32, 32, w - 64, h - 64);
+      // Traditional Chinese 4-point thread-stitching seam along left (spine, +Z / u=0) edge
+      g.strokeStyle = 'rgba(248, 236, 204, 0.72)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(50, 20);
+      g.lineTo(50, h - 20);
+      g.stroke();
+      for (const sy of [92, 198, 314, 420]) {
+        g.beginPath();
+        g.moveTo(18, sy);
+        g.lineTo(50, sy);
+        g.stroke();
+      }
+      // Classic vertical cream title slip on upper-right cover (clear of spine stitching)
+      g.fillStyle = '#f8f0dc';
+      g.fillRect(228, 58, 96, 320);
+      g.strokeStyle = '#c59d4a';
+      g.lineWidth = 4;
+      g.strokeRect(234, 64, 84, 308);
+      const chars = [...cfg.shortTitle.slice(0, 6)];
+      const fontSize = chars.length > 5 ? 34 : 42;
+      g.fillStyle = '#1b1410';
+      g.font = `700 ${fontSize}px ${FONT_KAI}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const step = Math.min(48, 256 / Math.max(1, chars.length));
+      const startY = 218 - ((chars.length - 1) * step) / 2;
+      chars.forEach((ch, idx) => g.fillText(ch, 276, startY + idx * step));
+      // Vermilion seal stamp
+      g.fillStyle = '#bd3028';
+      g.fillRect(108, 366, 62, 62);
+      g.strokeStyle = '#f5dfb2';
+      g.lineWidth = 2.5;
+      g.strokeRect(113, 371, 52, 52);
+      g.fillStyle = '#f9e8c6';
+      g.font = `700 20px ${FONT_KAI}`;
+      const sealChars = [...(cfg.seal || '听雨轩').slice(0, 4)];
+      if (sealChars.length >= 4) {
+        g.fillText(sealChars[0], 151, 387);
+        g.fillText(sealChars[1], 151, 411);
+        g.fillText(sealChars[2], 127, 387);
+        g.fillText(sealChars[3], 127, 411);
+      }
+      // Subtle cyber-accent emblem in lower-left field
+      g.strokeStyle = cfg.accent;
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.arc(139, 210, 40, 0, TAU);
+      g.stroke();
+      g.beginPath();
+      g.arc(139, 210, 26, 0, TAU);
+      g.stroke();
+    });
+  };
+
   const books = [];
-  const bookBodyW = .048, bookH = .28, bookD = .21;
-  const pagesMat = new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: .75 });
-  const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xffd57c, emissive: 0xb87c1e, emissiveIntensity: .35, metalness: .65, roughness: .3 });
-  disposables.push(pagesMat, goldTrimMat);
+  const bookBodyW = .054, bookH = .295, bookD = .215;
+  const coverThick = .008;
+  const pageEdgeTex = makePageEdgeTex();
+  const pagesMat = new THREE.MeshStandardMaterial({ map: pageEdgeTex, color: 0xf6edd8, roughness: .78 });
+  const innerPageMat = new THREE.MeshStandardMaterial({ color: 0xf7efdc, roughness: .82 });
+  const goldTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xffd57c, emissive: 0xb87c1e, emissiveIntensity: .32, metalness: .72, roughness: .28
+  });
+  const headbandMat = new THREE.MeshStandardMaterial({ color: 0x9b2d26, roughness: .6 });
+  disposables.push(pagesMat, innerPageMat, goldTrimMat, headbandMat);
+
+  // Shared refined sub-geometries across all 6 hero books
+  const spineCoreGeo = new THREE.CylinderGeometry(bookBodyW / 2, bookBodyW / 2, bookH, 12, 1, false, -Math.PI / 2, Math.PI);
+  const spineBandGeo = new THREE.BoxGeometry(bookBodyW + .004, .009, .016);
+  const headbandGeo = new THREE.BoxGeometry(bookBodyW - .014, .008, .016);
+  const boardGeo = new THREE.BoxGeometry(coverThick, bookH, bookD);
+  const cornerGuardGeo = new THREE.BoxGeometry(coverThick + .003, .024, .024);
+  const pagesGeo = new THREE.BoxGeometry(bookBodyW - coverThick * 2 - .002, bookH - .014, bookD - .014);
+  const ribbonTopGeo = new THREE.BoxGeometry(.006, .004, .024);
+  const ribbonDropGeo = new THREE.BoxGeometry(.006, .060, .003);
+  const ribbonCharmGeo = new THREE.OctahedronGeometry(.009, 0);
+  disposables.push(
+    spineCoreGeo, spineBandGeo, headbandGeo, boardGeo, cornerGuardGeo,
+    pagesGeo, ribbonTopGeo, ribbonDropGeo, ribbonCharmGeo
+  );
 
   for (let i = 0; i < INTERACTIVE_BOOKS.length; i++) {
     const cfg = INTERACTIVE_BOOKS[i];
@@ -705,64 +913,111 @@ export function buildSecretSanctuary(ctx) {
     grp.position.set(...cfg.pos);
     grp.rotation.y = cfg.ry;
 
+    const spineTex = makeBookSpineTex(cfg);
+    const coverTex = makeBookCoverTex(cfg);
     const covMat = new THREE.MeshStandardMaterial({
       color: cfg.color,
       emissive: new THREE.Color(cfg.accent),
-      emissiveIntensity: .22,
-      roughness: .48,
-      metalness: .15
+      emissiveIntensity: .14,
+      roughness: .46,
+      metalness: .16
     });
-    disposables.push(covMat);
+    const spineMat = new THREE.MeshStandardMaterial({
+      map: spineTex,
+      emissiveMap: spineTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: .18,
+      roughness: .44,
+      metalness: .12
+    });
+    const frontFaceMat = new THREE.MeshStandardMaterial({
+      map: coverTex,
+      emissiveMap: coverTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: .16,
+      roughness: .44,
+      metalness: .12
+    });
+    const frontBoardMats = [frontFaceMat, innerPageMat, covMat, covMat, covMat, covMat];
+    disposables.push(covMat, spineMat, frontFaceMat);
 
-    // Spine + back cover + creamy stitched page block
-    const spineGeo = new THREE.BoxGeometry(bookBodyW, bookH, .018);
-    const spine = new THREE.Mesh(spineGeo, covMat);
-    spine.position.set(0, bookH / 2, bookD / 2);
+    // Sculpted rounded brocade spine facing +Z (out from bookshelf)
+    const spine = new THREE.Mesh(spineCoreGeo, spineMat);
+    spine.scale.set(1, 1, .34);
+    spine.position.set(0, bookH / 2, bookD / 2 - .002);
 
-    const backGeo = new THREE.BoxGeometry(.009, bookH, bookD);
-    const backCov = new THREE.Mesh(backGeo, covMat);
-    backCov.position.set(-bookBodyW / 2 + .004, bookH / 2, 0);
+    // Four raised gold spine ribs + traditional silk headbands at top & bottom of spine
+    for (const fy of [.12, .22, .78, .88]) {
+      const band = new THREE.Mesh(spineBandGeo, goldTrimMat);
+      band.position.set(0, bookH * fy, bookD / 2 + .001);
+      grp.add(band);
+    }
+    for (const hy of [.009, bookH - .009]) {
+      const hb = new THREE.Mesh(headbandGeo, headbandMat);
+      hb.position.set(0, hy, bookD / 2 - .006);
+      grp.add(hb);
+    }
 
-    const pagesGeo = new THREE.BoxGeometry(bookBodyW - .016, bookH - .014, bookD - .014);
+    // Back hardcover board + corner guards
+    const backCov = new THREE.Mesh(boardGeo, covMat);
+    backCov.position.set(-bookBodyW / 2 + coverThick / 2, bookH / 2, 0);
+    for (const cy of [.012, bookH - .012]) {
+      const cg = new THREE.Mesh(cornerGuardGeo, goldTrimMat);
+      cg.position.set(-bookBodyW / 2 + coverThick / 2, cy, -bookD / 2 + .012);
+      grp.add(cg);
+    }
+
+    // Recessed striated cream xuan-paper page block (overhung by hard cover boards!)
     const pages = new THREE.Mesh(pagesGeo, pagesMat);
     pages.position.set(0, bookH / 2, -.004);
 
-    // Front cover with hinge pivot along the spine so it physically OPENS when inspected!
+    // Hinged front cover board with calligraphy brocade face + brass corner guards + inner endpaper
     const coverPivot = new THREE.Group();
-    coverPivot.position.set(bookBodyW / 2 - .004, bookH / 2, bookD / 2);
-    const frontGeo = new THREE.BoxGeometry(.009, bookH, bookD);
-    const frontCov = new THREE.Mesh(frontGeo, covMat);
+    coverPivot.position.set(bookBodyW / 2 - coverThick / 2, bookH / 2, bookD / 2);
+    const frontCov = new THREE.Mesh(boardGeo, frontBoardMats);
     frontCov.position.set(0, 0, -bookD / 2);
-    const titleSlipGeo = new THREE.BoxGeometry(.004, .16, .048);
-    const titleSlip = new THREE.Mesh(titleSlipGeo, goldTrimMat);
-    titleSlip.position.set(.006, .02, -bookD * .34);
-    coverPivot.add(frontCov, titleSlip);
+    for (const cy of [-bookH / 2 + .012, bookH / 2 - .012]) {
+      const cg = new THREE.Mesh(cornerGuardGeo, goldTrimMat);
+      cg.position.set(0, cy, -bookD + .012);
+      coverPivot.add(cg);
+    }
+    coverPivot.add(frontCov);
 
-    // Subtle luminous bookmark ribbon glowing gently on the spine so players spot interactive books!
-    const markMat = new THREE.MeshBasicMaterial({ color: cfg.accent, toneMapped: false });
-    const markGeo = new THREE.BoxGeometry(.016, .09, .016);
-    const mark = new THREE.Mesh(markGeo, markMat);
-    mark.position.set(0, bookH * .68, bookD / 2 + .012);
+    // Short matte silk bookmark tucked to the spine edge, clear of the calligraphy title slip.
+    const markMat = new THREE.MeshStandardMaterial({
+      color: 0x9b2d26,
+      roughness: .78
+    });
+    const ribbonTop = new THREE.Mesh(ribbonTopGeo, markMat);
+    const ribbonX = -bookBodyW * .36;
+    ribbonTop.position.set(ribbonX, bookH - .004, bookD / 2 - .006);
+    const ribbonDrop = new THREE.Mesh(ribbonDropGeo, markMat);
+    ribbonDrop.position.set(ribbonX, bookH - .034, bookD / 2 + .012);
+    ribbonDrop.rotation.x = -.04;
+    const ribbonCharm = new THREE.Mesh(ribbonCharmGeo, goldTrimMat);
+    ribbonCharm.position.set(ribbonX, bookH - .070, bookD / 2 + .015);
+    disposables.push(markMat);
 
+    // Soft refined breathing aura on the spine so special books stay subtly eye-catching without looking blocky
     const bookHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: T.glow, color: cfg.accent, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .34
+      map: T.glow, color: cfg.accent, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .22
     }));
-    bookHalo.position.set(0, bookH * .55, bookD / 2 + .02);
-    bookHalo.scale.setScalar(.36);
+    bookHalo.position.set(0, bookH * .54, bookD / 2 + .022);
+    bookHalo.scale.setScalar(.24);
 
-    grp.add(spine, backCov, pages, coverPivot, mark, bookHalo);
+    grp.add(spine, backCov, pages, coverPivot, ribbonTop, ribbonDrop, ribbonCharm, bookHalo);
     grp.traverse(o => o.layers.set(1));
     dyn.add(grp);
-    disposables.push(spineGeo, backGeo, pagesGeo, frontGeo, titleSlipGeo, markMat, markGeo, bookHalo.material);
+    disposables.push(bookHalo.material);
 
-    // Generous hit proxy right around the book on the shelf
-    const hit = addProxy(cfg.pos[0], cfg.pos[1] - .05, cfg.pos[2], .42, .44, .42, {
+    // Accurate, comfortable hit proxy centered on the book resting inside its bookshelf cubby
+    const hit = addProxy(cfg.pos[0], cfg.pos[1] - .02, cfg.pos[2], .28, .34, .30, {
       bookId: cfg.id,
       activityTitle: `翻阅藏书 · ${cfg.title}`
     });
 
     books.push({
-      cfg, grp, coverPivot, bookHalo, covMat, hit,
+      cfg, grp, coverPivot, bookHalo, covMat, spineMat, hit,
       basePos: new THREE.Vector3(...cfg.pos),
       pullVec: new THREE.Vector3(...cfg.pullDir),
       baseRy: cfg.ry,
@@ -909,8 +1164,9 @@ export function buildSecretSanctuary(ctx) {
       b.grp.rotation.y = b.baseRy + e * .38;
       b.grp.rotation.x = -e * .22;
       b.coverPivot.rotation.y = -e * 1.75; // Physically opens the book cover!
-      b.bookHalo.material.opacity = .26 + .18 * Math.sin(t * 2.6 * sw + b.ph) + e * .45;
-      b.covMat.emissiveIntensity = .20 + e * .65;
+      b.bookHalo.material.opacity = .16 + .10 * Math.sin(t * 2.4 * sw + b.ph) + e * .38;
+      b.covMat.emissiveIntensity = .14 + e * .55;
+      b.spineMat.emissiveIntensity = .18 + e * .42;
     }
 
     // 8. Expanding musical / resonance wave rings

@@ -8,17 +8,17 @@ const smoothstep = (e0, e1, x) => {
 };
 const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
 
-// Close-up hero framing by default so the robot puppy fills the screen prominently (user can scroll out freely!)
+// Balanced medium hero framing so the robot puppy stays prominent while showcasing the courtyard (user can scroll freely!)
 const HERO_OFFSETS = {
-  desktop: new THREE.Vector3(-.36, .48, 1.38),
-  mobile: new THREE.Vector3(-.30, .50, 1.48)
+  desktop: new THREE.Vector3(-.62, .88, 2.24),
+  mobile: new THREE.Vector3(-.52, .96, 2.52)
 };
 
 const INDOOR_OFFSETS = {
-  hall: new THREE.Vector3(.30, .46, 1.24),
-  east: new THREE.Vector3(-.28, .44, 1.18),
-  west: new THREE.Vector3(.28, .44, 1.18),
-  sanctuary: new THREE.Vector3(.32, .48, 1.28)
+  hall: new THREE.Vector3(.44, .72, 1.88),
+  east: new THREE.Vector3(-.42, .68, 1.72),
+  west: new THREE.Vector3(.42, .68, 1.72),
+  sanctuary: new THREE.Vector3(.46, .76, 1.96)
 };
 
 // Exact camera room bounds matching the interior door planes (porch z=-6.0..-5.0 is OUTDOORS!).

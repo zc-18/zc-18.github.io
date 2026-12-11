@@ -160,6 +160,29 @@ function buildInteractiveDoor(ctx, cfg) {
   return ctrl;
 }
 
+function fillInteractiveBookSlot(B, F, x, y, z, w, h) {
+  // Leave a crisp centered alcove (0.14m wide) for the pull-out interactive 3D hero book,
+  // flanked neatly by upright companion classics seated forward on the same shelf plank.
+  const gapHalf = .072;
+  const sideW = Math.max(.14, (w - .10) / 2 - gapHalf);
+  const bh = Math.min(.28, h - .09);
+  const bz = z + .045;
+  buildBooks(B, F, 3, x - gapHalf - sideW / 2, y, bz, { h: bh, d: .20, maxW: sideW });
+  buildBooks(B, F, 3, x + gapHalf + sideW / 2, y, bz, { h: bh, d: .20, maxW: sideW });
+}
+
+function withInteractiveSlots(baseFn, reserved) {
+  return (B, F, x, y, z, w, h, r, c) => {
+    for (let i = 0; i < reserved.length; i++) {
+      if (reserved[i][0] === r && reserved[i][1] === c) {
+        fillInteractiveBookSlot(B, F, x, y, z, w, h);
+        return;
+      }
+    }
+    baseFn(B, F, x, y, z, w, h, r, c);
+  };
+}
+
 function fillShelfSlot(B, F, x, y, z, w, h) {
   const r = rand();
   if (r < .24) {
@@ -568,6 +591,7 @@ export function buildMainHall(ctx) {
     label: '正厅北后门',
     shortLabel: '北后门',
     axis: 'z',
+    defaultOpen: false,
     center: [backDoorCx, fl, z0],
     approachOut: [backDoorCx, 0, z0 - 1.62],
     approachIn: [backDoorCx, fl, z0 + 1.02],
@@ -596,8 +620,8 @@ export function buildMainHall(ctx) {
   buildTeaJar(B, root, -1.75, inY + .95, z0 + .7, .6, 9071176);
   buildPottedPlant(B, root, -.7, inY + .95, z0 + .7, .7, 'bonsai', 14674158);
   buildSpeaker(B, root, -3.15, inY + .95, z0 + .72);
-  buildShelf(B, root, 2.6, 2.7, .45, 4, 3, 5911335, fillShelfSlot, -5, inY, z0 + .5);
-  buildShelf(B, root, 2.6, 2.7, .45, 4, 3, 5911335, fillShelfSlot, 1.5, inY, z0 + .5);
+  buildShelf(B, root, 2.6, 2.7, .45, 4, 3, 5911335, withInteractiveSlots(fillShelfSlot, [[1, 1]]), -5, inY, z0 + .5);
+  buildShelf(B, root, 2.6, 2.7, .45, 4, 3, 5911335, withInteractiveSlots(fillShelfSlot, [[1, 0]]), 1.5, inY, z0 + .5);
 
   // Exquisite woven Qingzhu bamboo cooling mat (细编青竹凉席 — puppy can freely walk, sit & lounge on it!)
   const tx = -1.75, tz = -9.3, matH = .028;
@@ -628,7 +652,7 @@ export function buildMainHall(ctx) {
 
   // West study alcove (wide open 3.1m archway south of z = -9.3 so puppy walks freely into West Study!)
   buildLatticeWindow(B, frameAt(-8, inY + 1.75, (z0 + .3 - 9.3) / 2, Math.PI / 2), 3.4, 3.5, { cols: 6, rows: 6, color: 5911335 });
-  buildShelf(B, frameAt(x0 + .46, inY, -9.6, Math.PI / 2), 4.2, 2.8, .42, 5, 4, 5911335, (b, f, x, y, z, w, h) => {
+  buildShelf(B, frameAt(x0 + .46, inY, -9.6, Math.PI / 2), 4.2, 2.8, .42, 5, 4, 5911335, withInteractiveSlots((b, f, x, y, z, w, h) => {
     const pickR = rand();
     if (pickR < .48) buildBooks(b, f, randInt(5, 8), x, y, z, { h: Math.min(.32, h - .08), maxW: w - .10 });
     else if (pickR < .68) buildScrollJar(b, f, x - .14, y, z, .92, pick([PALETTE.celadon, 15265520]));
@@ -636,7 +660,7 @@ export function buildMainHall(ctx) {
       buildPaperRoll(b, f, w - .26, .04, x, y, z);
       buildPaperRoll(b, f, w - .30, .036, x, y + .078, z + .02, 14865352);
     } else buildLacquerBox(b, f, Math.min(.42, w - .18), .20, .24, x, y, z, pick([7875622, 3104623]));
-  });
+  }, [[1, 1], [2, 2]]));
   buildCabinet(B, frameAt(-11.88, inY, z0 + .56, 0), 1.24, 1.9, .54, 0, 0, 0);
   // North Study AI Song-Dynasty misty landscape hanging scroll + carved Rosewood Guqin stand shifted cleanly east of Back Door!
   addFramedArt(ctx, tex('roomArtTex', 'study'), 1.10, 1.44, -8.92, inY + 2.08, z0 + .28, 0, .42);
@@ -817,6 +841,7 @@ export function buildEastTeaShop(ctx) {
     label: '东厢深巷侧门',
     shortLabel: '东侧门',
     axis: 'x',
+    defaultOpen: false,
     center: [x1, fl, eastSideCz],
     approachOut: [x1 + 1.22, 0, eastSideCz],
     approachIn: [x1 - .92, .34, eastSideCz],
@@ -945,7 +970,7 @@ export function buildEastTeaShop(ctx) {
   }
   buildTeaJar(B, eastBench, 1.4, .85, 0, .7, 9067068);
   // Upgraded East Tea Shop multi-tier carved rosewood bookshelf & curio cabinet (fine books, scrolls, gourds, lacquer boxes)
-  buildShelf(B, frameAt(x1 - .46, inY, 3.35, -Math.PI / 2), 1.88, 2.38, .44, 4, 3, PALETTE.woodD, fillShelfSlot);
+  buildShelf(B, frameAt(x1 - .46, inY, 3.35, -Math.PI / 2), 1.88, 2.38, .44, 4, 3, PALETTE.woodD, withInteractiveSlots(fillShelfSlot, [[2, 1]]));
   // Illuminated East Tea Shop Blog Archive Board (real blog post titles, cleanly centered & zero overlap with cabinet!)
   B.box('wood', 2.18, 1.62, .07, 7.12, inY + 1.06, z1 - .265, { color: 2436420 });
   neon('neonC', [6.05, inY + 2.68, z1 - .305], [8.19, inY + 2.68, z1 - .305], 'cyan', .022);
@@ -1068,6 +1093,7 @@ export function buildWestTeaKitchen(ctx) {
     label: '西厢竹径侧门',
     shortLabel: '西侧门',
     axis: 'x',
+    defaultOpen: false,
     center: [x0, fl, westSideCz],
     approachOut: [x0 - 1.28, 0, westSideCz],
     approachIn: [x0 + .96, .34, westSideCz],
@@ -1120,7 +1146,7 @@ export function buildWestTeaKitchen(ctx) {
   buildShelf(B, frameAt(-10.52, inY, z1 - .48, Math.PI), 2.14, .96, .40, 2, 3, PALETTE.woodD, fillShelfSlot);
 
   // West wall curated gallery: Fine Rosewood Scholar Bookshelf + Apothecary Tea Chest topped with AI Winter Plum Painting!
-  buildShelf(B, frameAt(x0 + .50, inY, -3.3, Math.PI / 2), 2.32, 2.34, .42, 4, 3, PALETTE.woodD, fillShelfSlot);
+  buildShelf(B, frameAt(x0 + .50, inY, -3.3, Math.PI / 2), 2.32, 2.34, .42, 4, 3, PALETTE.woodD, withInteractiveSlots(fillShelfSlot, [[2, 1]]));
   buildApothecaryCabinet(B, frameAt(x0 + .56, inY, 2.18, Math.PI / 2), 1.56, 1.04, .48);
   addFramedArt(ctx, tex('roomArtTex', 'west'), 1.04, 1.38, x0 + .32, inY + 1.98, 2.18, Math.PI / 2, .45);
 
