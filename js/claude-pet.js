@@ -200,7 +200,7 @@
         }
       }
       // Avoid resting on page controls, especially the mobile menu and AI launcher.
-      this.obstacles = [...document.querySelectorAll('#menus, #rightside, #ai-launcher, .cl-pet-home, .nav-site-title')]
+      this.obstacles = [...document.querySelectorAll('#menus, #rightside, #ai-launcher, .cl-pet-home, .nav-site-title, .about-friends, #donate-trigger')]
         .map(el => el.getBoundingClientRect()).filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight);
       if (resized && this.floating && !this.atHome && (this.y < this.bounds.top + 68 || this.obstacles.some(r =>
         this.x + 44 > r.left && this.x - 4 < r.right && this.y + 40 > r.top && this.y < r.bottom))) {

@@ -357,7 +357,7 @@ function buildCentralCourtyard(ctx) {
   B.box('stone', tw, .1, td, tx, 0, tz, troughOpt);
   for (const s of [-1, 1]) B.box('stone', tw, th, .1, tx, 0, tz + s * (td / 2 - .05), troughOpt);
   for (const s of [-1, 1]) B.box('stone', .1, th, td - .2, tx + s * (tw / 2 - .05), 0, tz, troughOpt);
-  const koiWater = new THREE.Mesh(new THREE.PlaneGeometry(tw - .2, td - .2), createWaterSurfaceMaterial({ warm: 0xffaa60 }));
+  const koiWater = new THREE.Mesh(new THREE.PlaneGeometry(tw - .2, td - .2), createWaterSurfaceMaterial({ warm: 0xf8c788, opacity: .34 }));
   koiWater.rotation.x = -Math.PI / 2;
   koiWater.position.set(tx, .42, tz);
   addStyledMesh(ctx.scene, koiWater);
@@ -441,7 +441,7 @@ function buildStreetAndAlley(ctx) {
   // Umbrella placed cleanly behind the back edge of the tea stall on a stone stand (zero clipping through tabletop/baskets!)
   B.cyl('stone', .16, .20, .22, sx - .1, 0, sz - .78, { seg: 10, color: 9410718 });
   buildOpenUmbrella(B, frameAt(sx - .1, .16, sz - .78, .3), 1.85, 2572395, 2.62, 15786176);
-  buildStool(B, frameAt(sx + .2, 0, sz + 1.15, .3), 0, 0, 0);
+  buildStool(B, frameAt(sx + .2, 0, sz + 1.15), 0, 0, 0);
   B.box('wood', .72, .38, .05, sx + .95, sh, sz + .52, { color: 4861984 });
   sign(tex('plaqueTex', '茶'), .66, .23, sx + .95, sh + .19, sz + .55, { lit: true, emissive: .55, side: THREE.FrontSide });
   B.box('wood', 2.46, .48, .04, sx, .26, sz + .56, { color: 4861984 });
@@ -806,12 +806,12 @@ function buildCyberLayer(ctx) {
   const addWallKanji = (txt, col, x, y, sz, font) => {
     sign(tex('neonTex', txt, col, { w: 128, h: 128, size: 96, font }), sz, sz, x, y, southOut, { additive: true, gain: 1.7, side: THREE.FrontSide });
   };
-  addWallKanji('福', 16732096, -4.55, 1, .3, FONT_KAI);
+  addWallKanji('福', 16732096, -4.55, 2.32, .3, FONT_KAI);
   addWallKanji('茶', 6094768, 1.15, 2.2, .34, FONT_KAI);
   addWallKanji('囍', 16757575, -5.9, 2.35, .26, FONT_KAI);
-  addWallKanji('→', 3533055, 1.1, .75, .26);
-  sign(tex('posterTex', 3), .42, .6, -5.2, 1.75, southOut, { lit: true, emissive: .3, side: THREE.FrontSide });
-  sign(tex('posterTex', 4), .3, .42, 1.1, 1.45, southOut, { lit: true, emissive: .25, side: THREE.FrontSide });
+  addWallKanji('→', 3533055, 2.08, 1.34, .26);
+  sign(tex('posterTex', 3), .42, .6, -5.84, 1.79, southOut, { lit: true, emissive: .3, side: THREE.FrontSide });
+  sign(tex('posterTex', 4), .3, .42, 2.78, 1.52, southOut, { lit: true, emissive: .25, side: THREE.FrontSide });
   sign(tex('neonTex', '吉', 6094768, { w: 128, h: 128, size: 96, font: FONT_KAI }), .3, .3, eastOut + .014, 1.2, -7.6, {
     ry: Math.PI / 2, additive: true, gain: 1.6, side: THREE.FrontSide
   });
@@ -1047,8 +1047,8 @@ export function createCourtyardObstacles() {
     [-13.25, -12.48, -6.10, -5.18],  // West outer brick wall connecting Hall & West Kitchen (zero gap!)
     [-12.50, -11.26, -12.72, -12.16],// Study NW cabinet (w=1.24, d=0.54 at -11.88, -12.44)
     [-9.61, -8.23, -12.62, -12.12],  // Study north Rosewood Guqin stand (w=1.38, d=0.48 at -8.92, -12.36)
-    [-11.22, -9.38, -8.38, -7.62],   // Study calligraphy desk (1.85x0.76 at -10.3, -8.0)
-    [-10.52, -10.08, -7.63, -7.20],  // Study tucked calligraphy stool (0.43x0.43 at -10.3, -7.42)
+    [-11.23, -9.37, -8.70, -7.94],   // Calligraphy desk
+    [-10.55, -10.05, -7.67, -7.17],  // Reading stool
     [-11.93, -11.57, -6.86, -6.50],  // Study SW pine bonsai stand (0.35x0.35 at -11.75, -6.68)
     [-8.08, -7.92, -12.72, -9.30],   // Study lattice divider (3.1m wide open entrance south of z=-9.3!)
     [4.28, 4.72, -13.0, -5.82],      // Hall east wall
@@ -1087,7 +1087,7 @@ export function createCourtyardObstacles() {
     [9.84, 10.58, -3.42, -3.22],     // East Alley Side Door stair south cheek curb (垂带石)
     [9.68, 10.58, -1.62, 2.22],      // East alley exterior tea shelf & stone counter step
     [6.65, 7.95, -1.90, .50],        // East shop center holographic teapot island (1.3x2.4 at 7.3, -0.7)
-    [5.86, 6.30, -.84, -.40],        // East shop carved tea-tasting bar stool (0.43x0.43 at 6.08, -0.62)
+    [5.83, 6.33, -.87, -.37],        // Tea stool
 
     // --- West Tea Kitchen (Both Courtyard Door & West Bamboo Side Door interactive + stair cheeks!) ---
     [-8.16, -7.84, -5.22, -1.80],    // West kitchen east wall (north of doorway)
@@ -1107,8 +1107,8 @@ export function createCourtyardObstacles() {
     [-13.25, -7.85, 3.78, 4.22],     // West kitchen south wall
     [-11.59, -9.45, 3.32, 3.78],     // West kitchen south rosewood bookshelf (2.14x0.40 at -10.52, 3.52)
     [-10.84, -9.60, -.32, .92],      // West kitchen central prep tea table (1.24x1.24 at -10.22, 0.3)
-    [-10.44, -10.00, .82, 1.26],     // West kitchen central south stool (0.43x0.43 at -10.22, 1.04)
-    [-11.18, -10.74, .08, .52],      // West kitchen central west stool (0.43x0.43 at -10.96, 0.3)
+    [-10.47, -9.97, .79, 1.29],      // Kitchen south stool
+    [-11.21, -10.71, .05, .55],      // Kitchen west stool
 
     // --- NE Secret Sanctuary (友链星渊) Perimeter & North Outer Crates ---
     [4.50, 6.05, -13.26, -12.74],    // Secret Sanctuary north wall (west of Cyber Vortex Portal x=6.05..7.95)
@@ -1136,7 +1136,7 @@ export function createCourtyardObstacles() {
 
     // --- South Street, Open East Deep Alley & Canal Railings ---
     [-9.35, -6.65, 7.72, 8.88],      // Night-market tea stall table (2.7x1.15 at -8.0, 8.3)
-    [-8.02, -7.58, 9.23, 9.67],      // Night-market tea stall stool (0.43x0.43 at -7.8, 9.45)
+    [-8.05, -7.55, 9.20, 9.70],      // Night market stool
     [-4.77, -3.93, 7.74, 8.76],      // West sculpted stone lion pedestal (0.85x1.03 at -4.35, 8.25)
     [.43, 1.27, 7.74, 8.76],         // East sculpted stone lion pedestal (0.85x1.03 at 0.85, 8.25)
     [-6.35, -5.75, 7.48, 7.82],      // Street holo sign base (0.6x0.34 at -6.05, 7.65)
@@ -1146,8 +1146,8 @@ export function createCourtyardObstacles() {
     [13.68, 14.00, 8.44, 9.64],      // East alley right telemetry screen + street lamp base
     [13.16, 13.76, -2.84, -1.56],    // East Deep Alley cyber tea kiosk (0.44x1.28 + shelf at 13.52, -2.2)
     [13.02, 13.74, 1.14, 3.26],      // East Deep Alley lantern tea nook table (0.72x2.12 at 13.38, 2.2)
-    [12.52, 12.96, 1.46, 1.90],      // East Deep Alley tea nook north stool (0.43x0.43 at 12.74, 1.68)
-    [12.52, 12.96, 2.50, 2.94],      // East Deep Alley tea nook south stool (0.43x0.43 at 12.74, 2.72)
+    [12.49, 12.99, 1.43, 1.93],      // East alley north stool
+    [12.49, 12.99, 2.47, 2.97],      // East alley south stool
     [9.83, 10.13, -12.55, -12.25],   // Alley arch west wooden pillar (0.30x0.30 at 9.98, -12.4)
     [13.87, 14.17, -12.55, -12.25],  // Alley arch east wooden pillar (0.30x0.30 at 14.02, -12.4)
     [13.08, 13.92, -9.66, -8.94],    // Alley wooden crates (0.8x0.6 at 13.5, -9.3)

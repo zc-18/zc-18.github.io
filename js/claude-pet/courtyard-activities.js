@@ -1,4 +1,6 @@
 import * as THREE from '../lib/pet/three.module.js';
+import { RoundedBoxGeometry } from '../lib/pet/RoundedBoxGeometry.js';
+import { buildGuardians } from './courtyard-guardians.js';
 import {
   TAU, PALETTE, frameAt, lerpVal, buildSubGroup, buildTable
 } from './courtyard-geom.js';
@@ -34,7 +36,14 @@ export function buildCourtyardActivities(ctx) {
   const dockPos = new THREE.Vector3(2.45, hallY, -7.6);
   B.cyl('stone', .68, .76, .045, dockPos.x, dockPos.y, dockPos.z, { seg: 24, color: 8686995, uv: 2 });
   B.cyl('paint', .54, .58, .025, dockPos.x, dockPos.y + .042, dockPos.z, { seg: 24, color: 1843760 });
-  B.box('wood', .68, .54, .18, dockPos.x, dockPos.y + .04, dockPos.z - .62, { color: PALETTE.woodD });
+  B.add('wood', new RoundedBoxGeometry(.68, .54, .18, 2, .045), {
+    m: root.m(dockPos.x, dockPos.y + .31, dockPos.z - .62), color: PALETTE.woodD
+  });
+  B.torus('paint', .637, .013, dockPos.x, dockPos.y + .045, dockPos.z, { rx: Math.PI / 2, seg: 48, color: PALETTE.gold });
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12;
+    B.box('paint', .044, .008, .06, dockPos.x + .499 * Math.sin(a), dockPos.y + .066, dockPos.z + .499 * Math.cos(a), { ry: a, color: PALETTE.gold });
+  }
   B.box('neonC', .46, .05, .03, dockPos.x, dockPos.y + .42, dockPos.z - .52, { color: 3533055, mul: 2.5 });
   const dockRingGeo = new THREE.TorusGeometry(.44, .022, 10, 32);
   dockRingGeo.rotateX(Math.PI / 2);
@@ -66,49 +75,84 @@ export function buildCourtyardActivities(ctx) {
     bedF.box(B, 'wood', .07, .24, bedD - .1, sx * (bedW / 2 - .045), .20, 0, { color: PALETTE.woodD });
   }
   bedF.box(B, 'wood', bedW, .32, .07, 0, .20, -bedD / 2 + .045, { color: PALETTE.woodD });
-  neon('neonD', [bedX - .68, hallY + .52, bedZ - bedD / 2 + .09], [bedX + .68, hallY + .52, bedZ - bedD / 2 + .09], 'warm', .022);
-  // Plump custom AI indigo-gold embroidered cushion (top surface at world Y = 0.68)
-  const cushGeo = new THREE.BoxGeometry(bedW - .16, .08, bedD - .14, 4, 2, 4);
-  B.add('cushion', cushGeo, { m: bedF.m(0, .20, .02), color: 0xffffff });
-  // Bolster pillow resting flush on top of the cushion at the back (-Z)
-  bedF.cyl(B, 'cushion', .09, .09, .86, 0, .33, -bedD / 2 + .20, { rz: Math.PI / 2, seg: 12, color: 0xf4e8d2 });
+  const gilt = { color: 0xc99457 };
+  bedF.box(B, 'wood', 1.59, .044, .09, 0, .50, -.545, { color: PALETTE.woodM });
+  bedF.box(B, 'paint', 1.55, .012, .016, 0, .44, -.505, gilt);
+  bedF.box(B, 'paint', 1.54, .012, .016, 0, .14, .588, gilt);
+  for (const s of [-1, 1]) {
+    bedF.box(B, 'wood', .085, .035, 1.13, s * .765, .44, 0, { color: PALETTE.woodM });
+    bedF.box(B, 'paint', .089, .008, 1.10, s * .765, .432, 0, gilt);
+    for (const z of [-.535, .535]) {
+      const x = s * .762, h = z > 0 ? .49 : .56;
+      bedF.box(B, 'wood', .09, h, .09, x, 0, z, { color: PALETTE.woodM });
+      bedF.cyl(B, 'paint', .041, .054, .022, x, h, z, gilt);
+      bedF.sph(B, 'wood', .038, x, h + .038, z, { color: PALETTE.woodD, seg: 16 });
+    }
+    bedF.cyl(B, 'paint', .087, .087, .014, s * .438, .327, -.399, { ...gilt, rz: Math.PI / 2, seg: 32 });
+    bedF.torus(B, 'paint', .089, .006, s * .393, .327, -.399, { ...gilt, ry: Math.PI / 2, seg: 32 });
+  }
+  // Leave a flat support plane at hallY + .24 under the puppy.
+  B.add('cushion', new RoundedBoxGeometry(1.44, .112, 1.032, 3, .045), {
+    m: bedF.m(0, .184, .018), color: 0xffffff
+  });
+  bedF.cyl(B, 'cushion', .089, .089, .87, 0, .327, -.399, { rz: Math.PI / 2, seg: 32, color: 0xf4e8d2 });
+  bedF.cyl(B, 'paint', .006, .006, 1.36, 0, .20, .533, { ...gilt, rz: Math.PI / 2 });
 
   // 3. West Porch / Courtyard Antique-Cyber Guqin Gramophone Table [-6.45, 0, -2.65] (clear of West Kitchen steps!)
   const musX = -6.45, musZ = -2.65;
   buildTable(B, root, .92, .72, .56, PALETTE.woodD, musX, 0, musZ);
-  B.box('wood', .48, .12, .38, musX, .56, musZ, { color: 4858908 });
-  B.box('neonC', .42, .02, .02, musX, .62, musZ + .195, { color: 3533055, mul: 2.4 });
+  B.box('wood', .65, .12, .48, musX, .56, musZ, { color: 4858908 });
+  B.box('neonC', .34, .013, .012, musX, .62, musZ + .24, { color: 3533055, mul: 1.7 });
+  for (const s of [-1, 1]) {
+    B.cyl('paint', .034, .034, .035, musX + s * .24, .618, musZ + .246, { ...gilt, rx: Math.PI / 2, seg: 18 });
+  }
   // Brass acoustic horn
-  root.lathe(B, 'paint', [[0, 0], [.03, .08], [.07, .18], [.17, .28], [.24, .32], [.22, .32], [.06, .17]], musX - .1, .68, musZ - .06, {
-    seg: 14, rx: .38, color: PALETTE.gold
+  root.lathe(B, 'paint', [[.038, 0], [.027, .09], [.053, .18], [.10, .235], [.17, .28], [.23, .305], [.24, .318], [.235, .326], [.161, .293], [.088, .24], [.039, .18], [0,.10]], musX - .221, .68, musZ - .12, {
+    seg: 32, rx: .68, color: PALETTE.gold
   });
   const vinylGroup = buildSubGroup(M, (b, f) => {
-    f.cyl(b, 'paint', .17, .17, .016, 0, 0, 0, { seg: 18, color: 1514536 });
+    f.cyl(b, 'paint', .17, .17, .016, 0, 0, 0, { seg: 40, color: 1514536 });
+    for (const r of [.088,.107,.126,.145,.164]) {
+      f.torus(b, 'paint', r, .0017, 0, .016, 0, { seg: 40, rseg: 4, rx: Math.PI / 2, color: 0x425163 });
+    }
     f.cyl(b, 'neonB', .065, .065, .02, 0, .002, 0, { seg: 14, color: 16732096, mul: 2.2 });
-    f.box(b, 'paint', .022, .012, .15, 0, .012, .04, { color: PALETTE.gold });
+    f.cyl(b, 'paint', .013, .013, .018, 0, .019, 0, gilt);
+    f.box(b, 'paint', .012, .004, .032, 0, .022, .042, gilt);
   });
-  vinylGroup.position.set(musX + .06, .685, musZ + .02);
+  vinylGroup.position.set(musX + .075, .68, musZ + .02);
   scene.add(vinylGroup);
 
   // 4. Animated Glowing Cyber-Koi inside Courtyard Stone Trough [1.9, 0.36, -4.45]
   const koiGroup = buildSubGroup(M, (b, f) => {
     f.sph(b, 'paint', .085, 0, 0, 0, { s: [.62, .52, 1.85], color: 0xff6438, seg: 10, rings: 7 });
     f.sph(b, 'paint', .048, 0, .012, .05, { s: [.7, .45, 1.1], color: 0xfff2dc, seg: 8, rings: 5 });
-    f.cone(b, 'neonD', .065, .13, 0, 0, -.18, { rx: -Math.PI / 2, s: [.35, 1, .85], color: 0xff9d4d, mul: 2.0, seg: 6 });
+    for (const side of [-1, 1]) {
+      f.sph(b, 'paint', .012, side * .035, .019, .092, { color: 0x112638 });
+      f.sph(b, 'paint', .04, side * .062, 0, .015, { s: [.52, .16, 1.3], ry: -side * .7, color: 0xffb45d });
+    }
   });
+  const fin = buildSubGroup(M, (b, f) => {
+    for (const side of [-1, 1]) {
+      f.sph(b, 'paint', .044, side * .025, 0, -.044, { s: [.56, .18, 1.45], ry: -side * .52, color: 0xff9d4d });
+    }
+  });
+  fin.position.z = -.12;
+  koiGroup.add(fin);
   koiGroup.position.set(1.9, .36, -4.45);
   scene.add(koiGroup);
 
   // 5. Glowing Lotus Blossom in Celadon Rain Vat [-5.5, 1.05, -4.45]
   const lotusGroup = buildSubGroup(M, (b, f) => {
     f.cyl(b, 'paint', .16, .14, .018, 0, 0, 0, { seg: 12, color: 4160069 });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU;
-      f.sph(b, 'neonB', .048, Math.cos(a) * .055, .042, Math.sin(a) * .055, {
-        s: [.65, 1.1, .95], ry: -a, color: 0xff8ec8, mul: 1.65, seg: 7, rings: 5
+    for (let i = 0; i < 16; i++) {
+      const inner = i >= 9;
+      const a = inner ? (i - 8.5) * TAU / 7 : i * TAU / 9;
+      const r = inner ? .044 : .079;
+      f.sph(b, 'paint', .056, Math.sin(a) * r, inner ? .08 : .053, Math.cos(a) * r, {
+        s: [.55, .29, 1.2], ry: a, rx: inner ? -.96 : -.42, color: inner ? 0xffa7c6 : 0xffdaed, seg: 12, rings: 8
       });
     }
-    f.sph(b, 'neonD', .032, 0, .052, 0, { color: 0xffe082, mul: 2.2, seg: 6, rings: 4 });
+    f.sph(b, 'neonD', .032, 0, .09, 0, { color: 0xffe082, mul: 1.6, seg: 12, rings: 8 });
   });
   lotusGroup.position.set(-5.5, 1.055, -4.45);
   scene.add(lotusGroup);
@@ -118,6 +162,11 @@ export function buildCourtyardActivities(ctx) {
     const g = buildSubGroup(M, (b, f) => {
       f.cyl(b, 'wood', .11, .09, .022, 0, 0, 0, { seg: 8, color: PALETTE.woodD });
       f.cyl(b, 'paper', .075, .068, .12, 0, .022, 0, { seg: 8, color: 0xffd79a });
+      f.cyl(b, 'wood', .083, .078, .012, 0, .142, 0, { seg: 8, color: PALETTE.woodM });
+      for (let i = 0; i < 8; i++) {
+        const a = TAU * i / 8;
+        f.cyl(b, 'wood', .004, .004, .12, .072 * Math.sin(a), .022, .072 * Math.cos(a), { seg: 5, color: PALETTE.woodM });
+      }
       f.torus(b, 'neonD', .072, .01, 0, .08, 0, { rx: Math.PI / 2, seg: 10, rseg: 4, color: 0xffa84c, mul: 2.2 });
     });
     g.position.set(3.35, .012, 3.05 + dz);
@@ -195,7 +244,7 @@ export function buildCourtyardActivities(ctx) {
     return { mesh, baseY: .32, ph: idx * 2.09 };
   });
 
-  // 9. Sixteen Courtyard Interactive Spots (tight, accurate hit proxies matching visual bounds!)
+  const guardians = buildGuardians(ctx);
   const items = [
     {
       id: 'tea',
@@ -229,10 +278,10 @@ export function buildCourtyardActivities(ctx) {
       action: 'sleep',
       duration: 8.0,
       indoor: 'hall',
-      landing: new THREE.Vector3(bedX, .68, bedZ),
+      landing: new THREE.Vector3(bedX, .68, bedZ + .085),
       target: new THREE.Vector3(bedX, .68, bedZ - .4),
-      preferred: new THREE.Vector3(bedX, hallY, -8.05),
-      cameraOffset: new THREE.Vector3(2.05, 1.22, 2.25),
+      preferred: new THREE.Vector3(bedX, hallY, -8.52),
+      cameraOffset: new THREE.Vector3(1.42, 1.11, 2.42),
       proxy: [bedX, hallY, bedZ, 1.48, .56, 1.05]
     },
     {
@@ -242,15 +291,15 @@ export function buildCourtyardActivities(ctx) {
       action: 'studyRead',
       duration: 5.4,
       indoor: 'hall',
-      target: new THREE.Vector3(-10.3, hallY + .92, -8.0),
+      target: new THREE.Vector3(-10.3, hallY + .8, -8.32),
       preferred: new THREE.Vector3(-10.3, hallY, -6.78),
       perch: {
         landing: new THREE.Vector3(-10.3, .89, -7.42),
-        face: new THREE.Vector3(-10.3, 1.22, -8.0),
+        face: new THREE.Vector3(-10.3, 1.22, -8.32),
         toast: '小狗跳上雕花书凳，认真端详案头墨卷'
       },
-      cameraOffset: new THREE.Vector3(1.85, 1.15, 2.05),
-      proxy: [-10.3, hallY, -8.0, 1.65, .95, .75]
+      cameraOffset: new THREE.Vector3(2.65, 1.22, .70),
+      proxy: [-10.3, hallY, -8.32, 1.85, .95, .76]
     },
     {
       id: 'vat',
@@ -270,8 +319,8 @@ export function buildCourtyardActivities(ctx) {
       action: 'pawSplash',
       duration: 5.2,
       target: new THREE.Vector3(1.9, .45, -4.45),
-      preferred: new THREE.Vector3(1.9, 0, -3.0),
-      cameraOffset: new THREE.Vector3(-2.2, 1.8, 3.0),
+      preferred: new THREE.Vector3(1.9, 0, -3.58),
+      cameraOffset: new THREE.Vector3(-1.86, 3.45, 1.92),
       proxy: [1.9, 0, -4.45, 1.55, .56, .65]
     },
     {
@@ -423,10 +472,15 @@ export function buildCourtyardActivities(ctx) {
       activityTitle: item.title
     });
   }
+  for (const guardian of guardians) {
+    items.push(guardian);
+    hitProxies.push(...guardian.meshes);
+  }
   if (ctx.doorHitMeshes?.length) hitProxies.push(...ctx.doorHitMeshes);
   if (ctx.secret?.hitProxies?.length) hitProxies.push(...ctx.secret.hitProxies);
 
-  let activeId = null;
+  let activeId = null, startedAt = 0, lastTime = 0;
+  let swim = 0, nextWake = 0;
   let orbsUntil = 0;
   let musicPlaying = false;
 
@@ -439,9 +493,11 @@ export function buildCourtyardActivities(ctx) {
     dockApproach: new THREE.Vector3(1.52, hallY, -7.6),
     dockTarget: new THREE.Vector3(dockPos.x, hallY, dockPos.z),
     dockRing,
+    koi: koiGroup,
 
     start(id, time) {
       activeId = id;
+      startedAt = time;
       if (id === 'lanterns') {
         orbsUntil = time + 18;
         for (const o of orbs) o.mesh.visible = true;
@@ -449,6 +505,7 @@ export function buildCourtyardActivities(ctx) {
     },
 
     stop() {
+      guardians.find(g => g.id === activeId)?.respond(0, true);
       activeId = null;
     },
 
@@ -484,7 +541,7 @@ export function buildCourtyardActivities(ctx) {
     },
 
     clear() {
-      activeId = null;
+      this.stop();
       orbsUntil = 0;
       for (const o of orbs) o.mesh.visible = false;
       for (const tk of tokens) tk.mesh.visible = false;
@@ -492,20 +549,27 @@ export function buildCourtyardActivities(ctx) {
 
     update(time, reduced, _mouthPos, fx) {
       const sw = reduced ? 0 : 1;
-      if (musicPlaying || activeId === 'music') {
-        vinylGroup.rotation.y += sw * .045;
-      }
+      const dt = Math.min(.1, Math.max(0, time - lastTime)) * sw;
+      lastTime = time;
+      const age = time - startedAt;
+      if (musicPlaying) vinylGroup.rotation.y += dt * 2.7;
 
       // Cyber-koi figure-8 swim inside stone trough [1.9, 0.36, -4.45]
-      const koiSpeed = activeId === 'koi' ? 2.4 : 1.05;
-      const kt = time * koiSpeed;
-      const kx = 1.9 + Math.sin(kt) * .56;
-      const kz = -4.45 + Math.sin(kt * 2) * .14;
-      const dx = Math.cos(kt) * .56;
-      const dz = Math.cos(kt * 2) * .28;
+      // Integrate the phase to avoid teleporting when a paw startles the fish.
+      const watching = activeId === 'koi';
+      const dart = watching && age >= 2 ? Math.exp(-(age - 2) * 1.7) : 0;
+      swim += dt * ((watching && age < 2 ? .68 : 1.05) + dart * 4.2);
+      const kt = swim;
+      const kx = 1.9 + Math.sin(kt) * .52;
+      const kz = -4.45 + Math.sin(kt * 2) * .092;
+      const dx = Math.cos(kt) * .52;
+      const dz = Math.cos(kt * 2) * .184;
+      fin.rotation.y = sw * Math.sin(kt * 9) * .36;
       koiGroup.position.set(kx, .355 + Math.sin(time * 3.2) * .01 * sw, kz);
+      koiGroup.rotation.z = sw * dart * Math.sin(kt * 4) * .28;
       if (!reduced) koiGroup.rotation.y = Math.atan2(dx, dz);
-      if (activeId === 'koi' && fx && !reduced && Math.floor(time * 2.2) !== Math.floor((time - .016) * 2.2)) {
+      if (watching && age >= 2 && fx && !reduced && time >= nextWake) {
+        nextWake = time + .48 - dart * .36;
         const w = ctx.waters?.find(it => it.hw);
         if (w) {
           const drips = w.mat.uniforms.uDrips.value;
@@ -515,6 +579,8 @@ export function buildCourtyardActivities(ctx) {
       }
 
       // Lotus gentle bob
+      const dip = activeId === 'vat' && age > 2.55 ? age - 2.55 : 0;
+      lotusGroup.rotation.z = sw * Math.sin(dip * 11) * Math.exp(-dip * 2) * .31;
       lotusGroup.position.y = 1.055 + sw * Math.sin(time * 1.8) * .008;
       lotusGroup.rotation.y = sw * Math.sin(time * .5) * .12;
 

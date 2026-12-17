@@ -11,7 +11,7 @@ import {
   buildVase, buildBowl, buildCanister, buildBooks, buildLabelBox,
   buildGrainBasket, buildPaperRoll, buildStove, buildKettle,
   buildHangingScrollLamp, buildFoldingScreen, buildWaterVat,
-  buildStoneLion, buildPottedPlant, buildSpeaker, buildDisplayCase,
+  buildPottedPlant, buildSpeaker, buildDisplayCase,
   buildPedestal, buildFlowerWindow, tiledPlane,
   buildPalaceLantern, buildCenser, buildScholarSet, buildGuqinStand,
   buildDuobaoge, buildApothecaryCabinet, buildBonsaiStand, buildTieredBox,
@@ -465,8 +465,6 @@ export function buildOuterWallsAndGate(ctx) {
   lanterns.add(gx - 1.9, 4.28, gz + 1.42, 1.35);
   lanterns.add(gx + 1.9, 4.28, gz + 1.42, 1.35);
 
-  buildStoneLion(B, frameAt(gx - 2.6, 0, gz + 1.75, 0), 0, 0, 0, .92, 1);
-  buildStoneLion(B, frameAt(gx + 2.6, 0, gz + 1.75, 0), 0, 0, 0, .92, -1);
 
   const hx = gx - 4.3, hz = gz + 1.15;
   B.box('paint', .6, .14, .34, hx, 0, hz, { color: 1843760 });
@@ -686,12 +684,13 @@ export function buildMainHall(ctx) {
   // North Study AI Song-Dynasty misty landscape hanging scroll + carved Rosewood Guqin stand shifted cleanly east of Back Door!
   addFramedArt(ctx, tex('roomArtTex', 'study'), 1.10, 1.44, -8.92, inY + 2.08, z0 + .28, 0, .42);
   buildGuqinStand(B, root, -8.92, inY, z0 + .64);
-  buildTable(B, frameAt(-10.3, inY, -8, 0), 1.85, .76, .78, 7028524);
+  const deskZ = -8.32;
+  buildTable(B, frameAt(-10.3, inY, deskZ), 1.85, .76, .78, 7028524);
   for (let i = 0; i < 2; i++) {
-    buildPaperRoll(B, frameAt(-10.90 + i * .06, inY + .78, -7.85 + i * .12, .24), .58, .038, 0, 0, 0);
+    buildPaperRoll(B, frameAt(-10.98, inY + .78, deskZ + .12 + i * .12, .09), .42, .038, 0, 0, 0);
   }
-  buildScholarSet(B, root, -10.32, inY + .78, -8.02);
-  sign(tex('scrollTex'), .46, .66, -9.84, inY + .784, -8.0, { rx: -Math.PI / 2, ry: .06, lit: true, emissive: .2, side: THREE.FrontSide });
+  buildScholarSet(B, root, -10.43, inY + .78, deskZ - .025);
+  sign(tex('scrollTex'), .46, .66, -9.82, inY + .784, deskZ, { rx: -Math.PI / 2, ry: .06, lit: true, emissive: .2, side: THREE.FrontSide });
   buildStool(B, frameAt(-10.3, inY, -7.42, 0), 0, 0, 0);
   buildBonsaiStand(B, root, -11.75, inY, -6.68, .92, false);
   buildPalaceLantern(B, root, -10.3, 4, -9.3, 1.0);

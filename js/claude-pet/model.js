@@ -33,7 +33,7 @@ export class RobotCat {
 
     this.materials = {
       shell: new THREE.MeshPhysicalMaterial({
-        color: 0xc2cad2,
+        color: 0xd9e1e6,
         roughness: .42,
         roughnessMap: grain,
         metalness: .02,
@@ -95,23 +95,22 @@ export class RobotCat {
       })
     };
 
-    // 1. Sculpted canine torso, neck bridge, snug angled collar & 3x3 LED pendant
+    // The chest overlaps the shoulder shells through the full stride.
     this.body = new THREE.Group();
     this.body.position.set(0, .73, 0);
     this.root.add(this.body);
 
     this.mesh(this.body, this.torsoGeometry(), [0, 0, 0], 'shell');
     // Smooth neck column bridging chest to head base so no gap appears at any pitch
-    const neck = this.cylinder(this.body, .36, .35, [0, .485, .42], 'shell');
-    neck.rotation.x = .11;
+    this.neck = this.cylinder(this.body, .346, .47, [0, .495, .42], 'shell');
 
     // Machined tail-root socket collar on the croup
-    this.cylinder(this.body, .118, .055, [0, .06, -.855], 'trim').rotation.x = Math.PI / 2 - .24;
-    this.torus(this.body, .114, .014, [0, .06, -.868], 'seam', [.24, 0, 0]);
+    this.cylinder(this.body, .151, .12, [0, .172, -1.07], 'joint').rotation.x = Math.PI / 2 + .45;
+    this.torus(this.body, .138, .018, [0, .193, -1.124], 'trim', [.45, 0, 0]);
 
     // Contoured collar hugging the chest-neck line (clearly visible below chin)
     this.collar = new THREE.Group();
-    this.collar.position.set(0, .425, .42);
+    this.collar.position.set(0, .478, .42);
     this.collar.rotation.x = .11;
     this.body.add(this.collar);
     this.cylinder(this.collar, .465, .145, [0, 0, 0], 'blue');
@@ -123,27 +122,30 @@ export class RobotCat {
       tick.rotation.y = a;
     }
 
-    // Collar clasp ring & 3x3 pixel-matrix tag (tucked cleanly beneath collar)
-    this.torus(this.body, .054, .020, [0, .36, .825], 'blue');
-    this.box(this.body, [.046, .115, .044], [0, .29, .846], 'blue', .02);
+    this.torus(this.body, .063, .019, [0, .361, .904], 'trim');
+    this.box(this.body, [.051, .115, .044], [0, .315, .902], 'blue', .02);
     this.pendant = new THREE.Group();
-    this.pendant.position.set(0, .13, .865);
+    this.pendant.position.set(0, .148, .91);
     this.pendant.rotation.x = -.09;
     this.body.add(this.pendant);
     this.box(this.pendant, [.355, .15, .058], [0, -.01, -.005], 'blue', .028);
     this.box(this.pendant, [.32, .34, .086], [0, 0, .012], 'shell', .068);
     this.box(this.pendant, [.235, .25, .026], [0, 0, .052], 'blue', .036);
-    this.pendantDots = [];
-    for (let x = -1; x <= 1; x++) {
-      for (let y = -1; y <= 1; y++) {
-        this.pendantDots.push(
-          this.box(this.pendant, [.044, .046, .014], [x * .064, y * .066, .067], 'light', .007)
-        );
+    const stamp = (parent, scale) => {
+      const paw = new THREE.Group();
+      parent.add(paw);
+      paw.scale.setScalar(scale);
+      this.sphere(paw, .052, [0, -.03, 0], 'light', [1.24, .88, .28]);
+      for (const i of [-1, 0, 1]) {
+        this.sphere(paw, .024, [i * .056, .06 - Math.abs(i) * .025, 0], 'light', [.86, 1.12, .53]);
       }
-    }
+      return paw;
+    };
+    stamp(this.pendant, 1).position.z = .066;
 
     // 2. Sculpted closed-manifold helmet, curved obsidian visor, 3D lofted ears & springy antennas
     this.head = new THREE.Group();
+    this.head.scale.setScalar(.944);
     this.head.position.set(0, 1.81, .42);
     this.root.add(this.head);
     this.mouthLocal = new THREE.Vector3(0, -.40, .74);
@@ -206,6 +208,9 @@ export class RobotCat {
       this.cylinder(earcup, .282, .135, [0, .068, 0], 'blue');
       this.torus(earcup, .235, .018, [0, .136, 0], 'shell', [Math.PI / 2, 0, 0]);
       this.cylinder(earcup, .195, .052, [0, .148, 0], 'blue');
+      const emblem = stamp(earcup, 1.52);
+      emblem.position.y = .176;
+      emblem.rotation.set(0, side * Math.PI / 2, side * Math.PI / 2, 'ZXY');
       this.earLights.push(
         this.box(this.head, [.046, .175, .062], [side * .898, -.035, .175], 'light', .022)
       );
@@ -237,8 +242,8 @@ export class RobotCat {
         const leg = {
           side,
           front,
-          x: side * (isFront ? .445 : .465),
-          z: isFront ? .46 : -.62,
+          x: side * (isFront ? .433 : .415),
+          z: isFront ? .49 : -.69,
           phase: (side === front ? 0 : Math.PI) + (isFront ? 0 : .28),
           planted: null,
           swingStart: null,
@@ -252,7 +257,7 @@ export class RobotCat {
         this.root.add(leg.upper);
         this.mesh(
           leg.upper,
-          this.limbGeometry(isFront ? .195 : .232, isFront ? .150 : .146, isFront ? .42 : .36),
+          this.limbGeometry(isFront ? .205 : .249, isFront ? .144 : .156, isFront ? .47 : .437),
           [0, 0, 0],
           'shell'
         );
@@ -285,7 +290,7 @@ export class RobotCat {
         this.root.add(leg.lower);
         this.mesh(
           leg.lower,
-          this.limbGeometry(isFront ? .150 : .148, isFront ? .170 : .162, isFront ? .39 : .33),
+          this.limbGeometry(isFront ? .145 : .146, isFront ? .152 : .149, isFront ? .428 : .387),
           [0, 0, 0],
           'shell'
         );
@@ -298,7 +303,7 @@ export class RobotCat {
         this.soft(leg.foot, [.40, .245, .45], [0, .012, .042], 'shell', .82);
         this.soft(leg.foot, [.345, .054, .38], [0, -.104, .038], 'pad', .74);
         for (let i = -1; i <= 1; i++) {
-          const toe = this.soft(leg.foot, [.054, .118, .064], [i * .102, -.026, .242], 'blue', .72);
+          const toe = this.soft(leg.foot, [.076, .093, .066], [i * .099, -.038, .25 - Math.abs(i) * .018], 'blue', .84);
           toe.rotation.x = -.16;
         }
         this.sphere(leg.foot, .078, [0, -.121, .042], 'blue', [1, .12, 1.04]);
@@ -310,24 +315,23 @@ export class RobotCat {
       }
     }
 
-    // 4. Perky 7-segment S-curve blue tail with pearl-white teardrop tip (compact footprint)
+    // Overlapping sleeves keep the tail continuous even at the tightest curl.
     this.tail = [];
     let parent = this.body;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       const pivot = new THREE.Group();
-      pivot.position.set(0, i ? 0 : .06, i ? -.128 : -.86);
+      pivot.position.set(0, i ? 0 : .19, i ? -.146 : -1.115);
       parent.add(pivot);
-      const radius = .096 - i * .007;
-      this.sphere(pivot, radius * .94, [0, 0, 0], 'blue');
-      this.soft(pivot, [radius * 2.02, radius * 2.02, .158], [0, 0, -.066], 'blue', .74);
-      this.torus(pivot, radius * .92, .009, [0, 0, -.118], 'trim');
+      const radius = .113 - i * .005;
+      this.soft(pivot, [radius * 2.02, radius * 2.02, .21], [0, 0, -.064], 'blue', .72);
+      this.torus(pivot, radius * .93, .011, [0, 0, -.131], i === 7 ? 'light' : 'trim');
       this.tail.push(pivot);
       parent = pivot;
     }
     const tipPivot = new THREE.Group();
     tipPivot.position.set(0, 0, -.124);
     parent.add(tipPivot);
-    this.mesh(tipPivot, this.tailTipGeometry(), [0, 0, -.102], 'shell');
+    this.mesh(tipPivot, this.tailTipGeometry(), [0, 0, -.115], 'shell').scale.set(1.24, 1.24, 1.38);
     this.tail.push(tipPivot);
 
     this.phase = 0;
@@ -426,18 +430,21 @@ export class RobotCat {
   torsoGeometry() {
     return this.geometry('canine_torso', () => {
       const rings = 44, segments = 48;
-      const zMin = -.94, zMax = .82;
-      const vertices = [0, -.03, zMin], indices = [];
+      const zMin = -1.14, zMax = .906;
+      const vertices = [0, .035, zMin], indices = [];
       for (let ring = 1; ring < rings; ring++) {
         const t = ring / rings;
         const z = THREE.MathUtils.lerp(zMin, zMax, t);
-        const cap = Math.sin(t * Math.PI) ** .44;
-        const croup = Math.exp(-(((t - .20) / .16) ** 2));
-        const waist = Math.exp(-(((t - .45) / .17) ** 2));
-        const chest = smoothstep(t, .50, .84);
-        const rx = (.465 + .032 * croup - .046 * waist + .082 * chest) * cap;
-        const ry = (.420 + .028 * croup - .042 * waist + .078 * chest) * cap;
-        const cy = -.015 + .028 * waist + .095 * smoothstep(t, .48, .90) - .015 * (1 - smoothstep(t, .04, .22));
+        // Elliptical end caps leave a level spine between the two shoulder girdles.
+        const endDist = Math.max(0, (.255 - t) / .255, (t - .755) / .245);
+        const cap = Math.sqrt(1 - endDist ** 2);
+        const chest = smoothstep(t, .4, .8);
+        const waist = Math.exp(-(((t - .43) / .18) ** 2));
+        const back = .432 + .038 * chest;
+        const belly = -.343 - .056 * chest + .029 * waist;
+        const rx = (.457 - .05 * waist + .048 * chest) * cap;
+        const ry = (back - belly) * .5 * cap;
+        const cy = (back + belly) * .5;
         for (let i = 0; i < segments; i++) {
           const a = i / segments * Math.PI * 2;
           const x = power(Math.cos(a), .86) * rx;
@@ -451,7 +458,7 @@ export class RobotCat {
       }
       const end = vertices.length / 3;
       const start = 1 + (rings - 2) * segments;
-      vertices.push(0, .08, zMax);
+      vertices.push(0, .035, zMax);
       for (let i = 0; i < segments; i++) {
         indices.push(start + i, start + (i + 1) % segments, end);
       }
@@ -830,7 +837,7 @@ export class RobotCat {
       for (const key of [
         'gaitSpeed', 'sleepBlend', 'happyBlend', 'pickupBlend', 'sniffBlend', 'watchBlend',
         'danceBlend', 'crouchBlend', 'landBlend', 'jumpBlend', 'stretchBlend', 'shakeBlend',
-        'wishBlend', 'pushDoorBlend', 'fallBlend', 'slopePitch',
+        'wishBlend', 'pushDoorBlend', 'fallBlend', 'slopePitch', 'gazeYaw', 'gazePitch',
         'sitBlend', 'sipBlend', 'typeBlend', 'peekBlend', 'warmBlend', 'bowBlend', 'splashJumpBlend',
         'spinBlend', 'rollBlend', 'playBowBlend', 'begBlend', 'scratchBlend', 'howlBlend',
         'readBlend', 'strumBlend', 'idleSitBlend', 'idleTiltBlend', 'idleSniffBlend'
@@ -844,7 +851,7 @@ export class RobotCat {
     }
   }
 
-  animate(time, speed, action, elapsed, reduced, groundHeight = () => 0, turnSpeed = 0, climbRate = 0, jumpProgress = 0) {
+  animate(time, speed, action, elapsed, reduced, groundHeight = () => 0, turnSpeed = 0, climbRate = 0, jumpProgress = 0, gaze = null) {
     if (this.previousPosition && this.previousPosition.distanceTo(this.root.position) > .7) this.resetMotion();
     if (!this.previousPosition) this.previousPosition = this.root.position.clone();
     else this.previousPosition.copy(this.root.position);
@@ -888,7 +895,7 @@ export class RobotCat {
     // Engage walk cycle immediately on any movement or turning (zero gliding/skating!)
     const walkTarget = falling ? 0 : smoothstep(motion, .012, .22);
     this.walkBlend = damp(this.walkBlend || 0, walkTarget, walkTarget > (this.walkBlend || 0) ? 14 : 8.5, elapsed);
-    this.sleepBlend = damp(this.sleepBlend || 0, sleeping ? 1 : 0, sleeping ? 2.0 : 4.2, elapsed);
+    this.sleepBlend = clamp((this.sleepBlend || 0) + elapsed * (sleeping ? .77 : -1.65), 0, 1);
     this.happyBlend = damp(this.happyBlend || 0, happy && !reduced ? 1 : 0, 5.2, elapsed);
     this.pickupBlend = damp(this.pickupBlend || 0, action === 'retrieve' ? 1 : 0, 6, elapsed);
     this.sniffBlend = damp(this.sniffBlend || 0, ['sniff', 'drink', 'sitSniff'].includes(action) ? 1 : 0, 4.4, elapsed);
@@ -940,7 +947,10 @@ export class RobotCat {
       this.phase += stepHz * Math.PI * 2 * elapsed * Math.max(this.walkBlend, this.spinBlend, .36);
     }
     const bob = (.026 * Math.max(this.walkBlend, this.spinBlend * .85) + clamp(motion * .004, 0, .014)) * Math.sin(this.phase * 2);
-    const breathe = reduced ? 0 : Math.sin(time * (2.1 - (this.sleepBlend + this.warmBlend * .5) * .6)) * (.008 + (this.sleepBlend + this.warmBlend) * .006);
+    this.breathPhase = (this.breathPhase || 0) + elapsed * (2.1 - (this.sleepBlend + this.warmBlend * .5) * .6);
+    const breathe = reduced ? 0 : Math.sin(this.breathPhase) * (.008 + this.sleepBlend * .006);
+    const fold = smoothstep(this.sleepBlend, 0, .86);
+    const doze = smoothstep(this.sleepBlend, .28, 1);
     const shakeWave = this.shakeBlend * Math.sin(time * 28);
     const pushPulse = this.pushDoorBlend * (Math.sin(time * 9.5) * .5 + .5);
     const splashHop = this.splashJumpBlend * Math.pow(Math.max(0, Math.sin(time * 6.8)), 1.6);
@@ -955,21 +965,22 @@ export class RobotCat {
 
     // Expressive stair-climbing & slope pitch adaptation
     const frontGround = this.fallBlend > .4 || this.rollBlend > .2 ? 0 : groundHeight(0, .54);
-    const rearGround = this.fallBlend > .4 || this.rollBlend > .2 ? 0 : groundHeight(0, -.62);
+    const rearGround = this.fallBlend > .4 || this.rollBlend > .2 ? 0 : groundHeight(0, -.69);
     const stepDelta = frontGround - rearGround;
     const climbIntensity = clamp(Math.abs(stepDelta) * .55 + Math.abs(climbRate) * .35, 0, 1) * (1 - this.fallBlend) * (1 - this.rollBlend);
     const rawSlopePitch = clamp((-stepDelta * .52 - climbRate * .14), -.34, .34) * (1 - this.sleepBlend) * (1 - this.jumpBlend) * (1 - this.fallBlend) * (1 - effSit) * (1 - this.begBlend) * (1 - this.rollBlend);
     this.slopePitch = damp(this.slopePitch || 0, rawSlopePitch, 10, elapsed);
 
     // Dynamic ballistic jump pitch (nose-up on takeoff -> level at apex -> nose-down preparing to land)
-    const jumpArcPitch = this.jumpBlend * (jumpProgress < .5
+    const flight = action === 'jump' ? jumpProgress : 1;
+    const jumpArcPitch = this.jumpBlend * (flight < .5
       ? THREE.MathUtils.lerp(-.34, .0, jumpProgress * 2)
-      : THREE.MathUtils.lerp(.0, .24, (jumpProgress - .5) * 2));
+      : THREE.MathUtils.lerp(.0, .18, (flight - .5) * 2));
     const crouchPitch = this.crouchBlend * -.14 + this.landBlend * .12;
 
     const stairLiftBody = climbIntensity * .055 * this.walkBlend;
-    const bodyY = .73 + this.walkBlend * .065 + stairLiftBody + bob + breathe
-      - this.sleepBlend * .135 - this.warmBlend * .145 - crouch * .135 - effSit * .09 - effBow * .12
+    const bodyY = .842 + this.walkBlend * .05 + stairLiftBody + bob + breathe
+      - fold * .407 - this.warmBlend * .145 - crouch * .135 - effSit * .09 - effBow * .12
       - this.rollBlend * .22 - this.begBlend * .04
       + this.jumpBlend * .06 + this.pushDoorBlend * .055 + this.peekBlend * .06 + splashHop * .18 + playBounce + spinHop;
     this.body.position.y = bodyY;
@@ -983,7 +994,7 @@ export class RobotCat {
       + rollAngle
       + shakeWave * .14 + this.fallBlend * Math.sin(time * 16) * .16 - this.pushDoorBlend * .06;
     this.body.rotation.x = this.slopePitch + jumpArcPitch + crouchPitch + this.walkBlend * .022 * Math.cos(this.phase * 2)
-      + this.stretchBlend * .065 - this.wishBlend * .05 - effSit * .22 - this.peekBlend * .16
+      + this.stretchBlend * .115 - this.wishBlend * .05 - effSit * .18 - this.peekBlend * .16
       + effBow * .30 - this.begBlend * .56 - this.howlBlend * .12
       + this.warmBlend * .05 - this.pushDoorBlend * (.11 + pushPulse * .06) + this.fallBlend * .28;
 
@@ -991,24 +1002,30 @@ export class RobotCat {
     this.pendant.rotation.x = -.10 - this.walkBlend * .04 * Math.cos(this.phase * 2) - this.jumpBlend * .15 - this.fallBlend * .24 - effBow * .18 + this.begBlend * .34;
 
     // Keep head anchored cleanly to neck top during rollover, upright begging, play-bow & normal poses!
-    const headBaseY = 1.81 + this.walkBlend * .065 + stairLiftBody + bob * .85 + breathe
-      - this.sleepBlend * .13 - this.warmBlend * .135 - this.pickupBlend * .12 - effSniff * .08 - crouch * .125 - effBow * .22
+    const headBaseY = 2.01 + this.walkBlend * .05 + stairLiftBody + bob * .85 + breathe
+      - fold * .407 - doze * .32 - this.stretchBlend * .12
+      - this.warmBlend * .135 - this.pickupBlend * .12 - effSniff * .08 - crouch * .125 - effBow * .22
       - sipDip * .09 + effSit * .04 + this.peekBlend * .08 + this.jumpBlend * .08 + this.pushDoorBlend * .06
       + splashHop * .19 + playBounce * 1.1 + spinHop
       + this.begBlend * .26 - this.rollBlend * .92;
-    const headBaseZ = .42 + effSniff * .09 + this.pickupBlend * .05 + this.walkBlend * .03 + this.jumpBlend * .06
+    const headBaseZ = .546 + doze * .475 + this.stretchBlend * .13
+      + effSniff * .09 + this.pickupBlend * .05 + this.walkBlend * .03 + this.jumpBlend * .06
       + this.pushDoorBlend * .09 + this.peekBlend * .11 + effBow * .14 + sipDip * .07 - effSit * .06
       - this.begBlend * .30 - this.howlBlend * .08;
     this.head.position.x = -Math.sin(rollAngle) * .74 * this.rollBlend - this.scratchBlend * .10;
     this.head.position.y = headBaseY;
     this.head.position.z = headBaseZ;
+    this.neck.rotation.x = .11 + doze * .92;
+    this.neck.position.set(0, .495 - doze * .075, .42 + doze * .21);
+    this.collar.rotation.x = .11 + doze * .63;
+    this.collar.position.set(0, .478 - doze * .09, .42 + doze * .16);
 
     this.head.rotation.x =
       this.slopePitch * .52 +
       jumpArcPitch * .48 -
       this.crouchBlend * .18 +
       this.landBlend * .14 +
-      this.sleepBlend * .17 +
+      doze * .25 +
       this.warmBlend * .14 +
       this.pickupBlend * .16 +
       this.happyBlend * Math.sin(time * 6.8) * .038 -
@@ -1029,7 +1046,7 @@ export class RobotCat {
     this.head.rotation.z =
       this.happyBlend * Math.sin(time * 4.1) * .072 +
       (action === 'admire' || action === 'scanHolo' ? Math.sin(time * 1.9) * .16 : 0) +
-      this.idleTiltBlend * .22 +
+      this.idleTiltBlend * .22 + doze * .105 +
       this.walkBlend * Math.sin(this.phase) * .024 +
       this.scratchBlend * .30 +
       this.strumBlend * Math.sin(time * 2.4) * .12 +
@@ -1048,12 +1065,25 @@ export class RobotCat {
       clamp(turnSpeed * .085, -.22, .22) +
       (reduced ? 0 : Math.sin(time * .58) * (.095 + this.watchBlend * .12) * (1 - this.walkBlend) * (1 - this.sleepBlend) * (1 - this.pushDoorBlend) * (1 - this.spinBlend));
 
+    // Keep the neck inside its joint limits while the eyes follow a nearby object.
+    let yaw = 0, pitch = 0;
+    if (gaze && !reduced) {
+      const dx = gaze.x - this.root.position.x, dz = gaze.z - this.root.position.z;
+      const angle = Math.atan2(dx, dz) - this.root.rotation.y;
+      yaw = clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -.52, .52);
+      pitch = clamp(Math.atan2(this.root.position.y + headBaseY * PET_SCALE - gaze.y, Math.hypot(dx, dz)), -.28, .32);
+    }
+    this.gazeYaw = damp(this.gazeYaw || 0, yaw, 9, elapsed);
+    this.gazePitch = damp(this.gazePitch || 0, pitch, 8, elapsed);
+    this.head.rotation.y += this.gazeYaw;
+    this.head.rotation.x += this.gazePitch;
+
     // Expressive ears & springy dual antennas
     this.ears.forEach((ear, i) => {
       const side = i === 0 ? -1 : 1;
       const idleTiltPerk = this.idleTiltBlend * (i === 0 ? .09 : -.09);
       const scratchFold = i === 0 ? this.scratchBlend * (.28 + Math.sin(time * 15) * .09) : 0;
-      ear.rotation.z = -side * .25 + (reduced ? 0 : (
+      ear.rotation.z = -side * .25 + this.gazeYaw * .22 + (reduced ? 0 : (
         this.happyBlend * Math.sin(time * 7.2 + i * 1.2) * .055 +
         this.walkBlend * Math.sin(this.phase * 2 + i * .7) * .032 +
         shakeWave * .16 +
@@ -1119,21 +1149,21 @@ export class RobotCat {
 
       // Expressive jump tuck/reach: front paws reach ahead at launch & landing, rear legs push back then tuck
       const jumpReachZ = this.jumpBlend * (isFront
-        ? THREE.MathUtils.lerp(.20, .16, jumpProgress)
-        : THREE.MathUtils.lerp(-.22, .06, smoothstep(jumpProgress, .2, .9)));
+        ? .22 * (1 - smoothstep(flight, .58, 1))
+        : -.22 * (1 - smoothstep(flight, .22, .91)));
       const jumpLiftY = this.jumpBlend * (isFront
-        ? (.18 + .10 * Math.sin(jumpProgress * Math.PI))
-        : (.10 + .16 * Math.sin(jumpProgress * Math.PI)));
+        ? .25 * Math.sin(Math.PI * Math.min(1, flight / .93))
+        : .26 * Math.sin(flight * Math.PI) + .075);
 
       // Seated tuck, begging haunch support & play-bow reach
       const sitZ = effSit * (isFront ? -.04 : .22) + this.begBlend * (isFront ? -.14 : .34);
       const bowZ = effBow * (isFront ? .22 : -.05);
-      const baseZ = leg.z + (isFront ? .07 + this.stretchBlend * .13 : .01 - this.stretchBlend * .05) + sitZ + bowZ;
-      const baseHipY = (isFront ? .86 : .71) +
+      const baseZ = leg.z + (isFront ? .038 + this.stretchBlend * .22 + fold * .53 : -.015 - this.stretchBlend * .055 + fold * .07) + sitZ + bowZ;
+      const baseHipY = (isFront ? .99 : .89) +
         this.walkBlend * (isFront ? .035 : .062) +
         stairLiftBody +
         bob -
-        this.sleepBlend * .105 -
+        fold * (isFront ? .46 : .41) -
         this.warmBlend * .125 -
         effSit * (isFront ? -.04 : .16) -
         effBow * (isFront ? .16 : -.06) +
@@ -1212,8 +1242,8 @@ export class RobotCat {
       }
 
       _delta.subVectors(_foot, _hip);
-      const lengthA = isFront ? .405 : .340;
-      const lengthB = isFront ? .385 : .320;
+      const lengthA = isFront ? .45 : .418;
+      const lengthB = isFront ? .413 : .378;
       const distance = clamp(_delta.length(), .08, lengthA + lengthB - .002);
       _dir.copy(_delta).normalize();
       const along = (lengthA * lengthA - lengthB * lengthB + distance * distance) / (2 * distance);
@@ -1223,6 +1253,8 @@ export class RobotCat {
       else _bend.normalize().multiplyScalar(isFront ? -1 : 1);
 
       _knee.copy(_hip).addScaledVector(_dir, along).addScaledVector(_bend, bendHeight);
+      // Leave room for the curved shin casing when the elbows fold flat.
+      if (fold > 0) _knee.y = Math.max(.237, _knee.y);
       leg.hip.position.copy(_hip);
       leg.knee.position.copy(_knee);
       leg.foot.position.copy(_foot);
@@ -1235,10 +1267,13 @@ export class RobotCat {
 
     this.tailPhase += reduced ? 0 : elapsed * (2.5 + walkOrSpin * 2.4 + this.happyBlend * 4.4 + this.playBowBlend * 4.6 + this.spinBlend * 5.2 + this.shakeBlend * 8 + this.fallBlend * 10);
     this.tail.forEach((pivot, i) => {
-      // Natural graceful canine upward sweep (~65 deg total, compact footprint)
-      pivot.rotation.x = (i === 0 ? .28 : .122) - this.sleepBlend * .035 + this.playBowBlend * .06 + this.fallBlend * .06;
-      pivot.rotation.y = (i === 0 ? -.18 : -.018) + (reduced ? 0 : (
-        Math.sin(this.tailPhase - i * .42) * (.068 + this.happyBlend * .115 + this.playBowBlend * .12 + this.spinBlend * .14 + this.shakeBlend * .15 + this.fallBlend * .14) * (1 - this.sleepBlend * .92)
+      const rest = clamp(fold + this.warmBlend * .45, 0, 1);
+      const curl = i === 0 ? .67 : .142 + .113 * smoothstep(i, 1, 7);
+      pivot.rotation.x = THREE.MathUtils.lerp(curl, i === 0 ? -.12 : -.018, rest)
+        + this.begBlend * (i === 0 ? .53 : .024) - effBow * .033
+        + (reduced ? 0 : Math.sin(this.tailPhase - i * .31) * .021 * (1 - rest));
+      pivot.rotation.y = (i === 0 ? -.18 : -.016) - rest * (i === 0 ? 1.05 : .23) + (reduced ? 0 : (
+        Math.sin(this.tailPhase - i * .33) * (.083 + this.happyBlend * .073 + this.playBowBlend * .07 + this.spinBlend * .09 + this.shakeBlend * .11 + this.fallBlend * .08) * (1 - this.sleepBlend * .92)
       ));
     });
 

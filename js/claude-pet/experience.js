@@ -959,6 +959,7 @@ export class PetExperience {
     this.host.querySelector('.cl-pet-state').textContent =
       this.state === 'settling' ? '找个最暖的睡姿'
       : this.state === 'waking' ? '慢慢醒来'
+      : this.state === 'interact' && this.play?.active ? this.play.active.label
       : this.paused && this.state === 'idle' ? '乖乖陪在你身边'
       : this.state === 'idle' && (this.time - this.lastControlTime < AUTO_IDLE_DELAY) ? '乖乖等你指令'
       : this.state === 'trick' ? '雨夜默契小把戏'
@@ -1433,6 +1434,10 @@ export class PetExperience {
           ? activity.pose
           : this.state;
 
+    const item = this.state === 'interact' ? this.play.active : null;
+    const gaze = item?.id === 'koi' ? this.play.props.koi.position
+      : item?.id === 'study' ? item.focus
+      : item?.respond && activePose !== 'sniff' ? item.focus : null;
     this.cat.animate(this.time, speed, activePose, dt, this.reduced, (x, z) => {
       if (this.play.onBed || this.play.transfer || this.play.onPerch || this.play.perchTransfer || this.falling || this.respawnDrop) return 0;
       const cos = Math.cos(this.cat.root.rotation.y), sin = Math.sin(this.cat.root.rotation.y);
@@ -1444,7 +1449,7 @@ export class PetExperience {
         lift += .045 * (1 - THREE.MathUtils.smoothstep(dockEdge, .58, .74));
       }
       return clamp(lift / PET_SCALE, -.85, .85);
-    }, this.turnSpeed, this.climbRate, activity.jumpProgress || 0);
+    }, this.turnSpeed, this.climbRate, activity.jumpProgress || 0, gaze);
 
     this.cat.head.updateWorldMatrix(true, false);
     const mouth = this.cat.head.localToWorld(new THREE.Vector3(0, -.48, 1.04));
@@ -1455,14 +1460,13 @@ export class PetExperience {
     }
 
     // Ground contact shadow follows puppy cleanly on flagstones, steps, mat, cushion/stool perch, or daybed
-    const shadowY = this.play.onBed
-      ? .688
-      : this.play.onPerch
-        ? this.play.onPerch.perch.landing.y + .008
-        : position.y + .008;
+    const transfer = this.play.transfer || this.play.perchTransfer;
+    const support = transfer && position.distanceTo(transfer.from) < position.distanceTo(transfer.to)
+      ? transfer.from : transfer?.to;
+    const shadowY = (support?.y ?? position.y) + .008;
     this.contactShadow.position.set(position.x, shadowY, position.z);
     this.contactShadow.rotation.z = -this.cat.root.rotation.y;
-    this.contactShadow.visible = !this.play.transfer && !this.play.perchTransfer && !this.falling;
+    this.contactShadow.visible = !this.falling && (!transfer || (position.y - support.y < .055 && position.distanceTo(support) < .12));
 
     this.cameraDirector.update(dt);
     // Detect crossing through the Cyber Vortex Portal (x ≈ 7.0, z = -13.0) into/out of the Secret Sanctuary!

@@ -3,63 +3,8 @@ import { TAU, FONT_KAI, rand, pick } from './courtyard-tex.js';
 import { createVortexPortalMaterial, createWaterSurfaceMaterial, addStyledMesh } from './courtyard-shaders.js';
 import { PALETTE, frameAt, lerpVal, buildSubGroup, scaleLightness } from './courtyard-geom.js';
 
-export const FRIEND_LINKS = [
-  {
-    key: 'xvsf',
-    name: 'xvsf',
-    desc: '专注于漏洞研究与代码审计的安全技术博客',
-    url: 'https://xvshifu.github.io/xvsf/',
-    avatar: '/img/pet-courtyard/friends/xvsf.webp',
-    accent: '#4cf0ff',
-    accentHex: 0x4cf0ff,
-    pos: [5.32, 0, -10.85],
-    ry: 1.05
-  },
-  {
-    key: 'zhz0177',
-    name: 'Piggy Sprint',
-    desc: '默默学习的网安小猪 · 技术沉淀与随笔',
-    url: 'https://zhz0177.github.io/',
-    avatar: '/img/pet-courtyard/friends/zhz0177.webp',
-    accent: '#ff90c8',
-    accentHex: 0xff90c8,
-    pos: [5.32, 0, -7.55],
-    ry: 2.08
-  },
-  {
-    key: 'bxhhf',
-    name: 'bxhhf',
-    desc: 'bxhhf 的个人博客 · 探索安全与编程之美',
-    url: 'https://bxhhf.github.io/',
-    avatar: '/img/pet-courtyard/friends/bxhhf.webp',
-    accent: '#ffd068',
-    accentHex: 0xffd068,
-    pos: [7.0, 0, -6.12],
-    ry: Math.PI
-  },
-  {
-    key: 'huangdi',
-    name: "huangdi's blog",
-    desc: '安全研究与技术记录 · 持续精进',
-    url: 'https://huang-d1.github.io/',
-    avatar: '/img/pet-courtyard/friends/huangdi.webp',
-    accent: '#78f5a8',
-    accentHex: 0x78f5a8,
-    pos: [8.68, 0, -7.55],
-    ry: -2.08
-  },
-  {
-    key: 'curlysean',
-    name: 'CurlySean',
-    desc: '漏洞研究、代码审计与攻防实践细节推演',
-    url: 'https://curlysean.github.io/',
-    avatar: '/img/pet-courtyard/friends/curlysean.webp',
-    accent: '#a985ff',
-    accentHex: 0xa985ff,
-    pos: [8.68, 0, -10.85],
-    ry: -1.05
-  }
-];
+import { FRIEND_LINKS } from './friends.mjs';
+export { FRIEND_LINKS };
 
 export const INTERACTIVE_BOOKS = [
   {
@@ -1053,14 +998,6 @@ export function buildSecretSanctuary(ctx) {
     secretProp: 'guqin',
     activityTitle: '西斋古琴 · 轻拨一曲雨夜清商'
   });
-  addProxy(-4.35, 0, 8.25, .92, 1.45, 1.05, {
-    secretProp: 'lionWest',
-    activityTitle: '雄狮戏绣球 · 轻抚纳福'
-  });
-  addProxy(.85, 0, 8.25, .92, 1.45, 1.05, {
-    secretProp: 'lionEast',
-    activityTitle: '雌狮护幼崽 · 摇尾问好'
-  });
   addProxy(7.0, 0, 5.2, 1.12, 1.98, .78, {
     secretProp: 'vending',
     activityTitle: '赛博茶饮机 · 来罐冰镇桂花乌龙'
@@ -1234,10 +1171,6 @@ export function buildSecretSanctuary(ctx) {
     },
     triggerTeaCeremonyFx(colorHex = 0xffcf70) {
       spawnMusicWaves(-2.0, .92, -9.2, colorHex);
-    },
-    triggerLion(side) {
-      const lx = side === 'west' ? -4.35 : .85;
-      spawnMusicWaves(lx, .75, 8.25, 0xffcf70);
     },
     triggerVending(colorHex = 0x35e8ff) {
       spawnMusicWaves(7.0, 1.15, 5.55, colorHex);

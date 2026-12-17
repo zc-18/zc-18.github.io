@@ -21,6 +21,8 @@ const MESSAGES = {
   umbrella: '红油纸伞下抖抖水珠，又干爽精神啦',
   lanterns: '河灯顺曲水飘远，几缕祈愿流萤升起来了',
   gate: '听雨轩门迎客来 · 欢迎回到雨夜小院',
+  lionWest: '绣球转了转，小狗也学会了作揖',
+  lionEast: '幼狮歪了歪头，小狗交到了新朋友',
   stall: '南街茶摊热气腾腾 · 电量 +14',
   holo: '全息门廊倒映青石板，通往深巷茶廊的赛博夜色真好看',
   alley: '走进深巷茶廊，赛博茶终端与暖灯相映成趣 · 电量 +14',
@@ -95,6 +97,29 @@ const VENDING_DRINKS = [
   { id: 'peach', name: '星渊蜜桃气泡', tag: '限定风味', color: '#ff8ec8', hex: 0xff8ec8, energy: 12, affection: 5, pose: 'playBow', react: '俯身邀玩', note: '微醺果泡，邀你玩耍' },
   { id: 'ginger', name: '暖炉姜枣奶茶', tag: '雨夜暖饮', color: '#ffad68', hex: 0xffad68, energy: 16, affection: 4, pose: 'begSit', react: '坐立作揖', note: '驱寒暖心，乖巧作揖' }
 ];
+
+// Each phase starts on the room clock. Closing, pausing or changing destination
+// cannot leave a delayed sound, splash or animation callback on the next visit.
+const SCENES = {
+  lionWest: [[0, 'watch', '盯住绣球'], [.9, 'paw', '抬爪试探'], [1.55, 'admire', '绣球转起来了', 523], [2.65, 'begSit', '向雄狮作揖', 784], [4.65, 'bowGreet', '叮铃，回个礼']],
+  lionEast: [[0, 'sniff', '嗅嗅新朋友'], [1.05, 'watch', '幼狮在看我'], [1.55, 'playBow', '一起玩吧', 659], [3.05, 'watch', '它也歪了歪头', 880], [4.3, 'paw', '碰个爪']],
+  koi: [[0, 'watch', '追着鱼尾看'], [1.3, 'peekRim', '凑近石槽'], [2, 'pawSplash', '水花惊动了锦鲤', 740], [3.3, 'watch', '鱼游去哪儿了'], [4.25, 'shakeOff', '甩甩水珠']],
+  vat: [[0, 'sniff', '闻到荷香'], [1.2, 'peekRim', '探头看荷叶'], [2.55, 'watch', '一滴雨落在叶尖', 880], [3.8, 'paw', '接住水珠']],
+  music: [[0, 'watch', '侧耳听'], [1, 'paw', '轻敲节拍'], [1.7, 'grooveDance', '跟着旋律摇摆'], [4.55, 'howl', '跟着哼两句']],
+  tea: [[0, 'sitSniff', '闻闻茶香'], [1.4, 'sipTea', '小口品茶'], [4.2, 'sitSip', '回味甘甜']],
+  study: [[0, 'sniff', '嗅嗅墨香'], [1.1, 'readBook', '一页一页翻看'], [4.1, 'admire', '抬头回味']],
+  bar: [[0, 'watch', '追着壶嘴看'], [1.25, 'pawSwipe', '拨弄茶壶', 587], [3.9, 'sitSniff', '闻闻杯里的香气']],
+  puddle: [[0, 'sniff', '瞧瞧倒影'], [1.1, 'pawSplash', '试试水深'], [2.05, 'splashJump', '跳进水洼'], [3.65, 'shakeOff', '甩掉水珠']],
+  umbrella: [[0, 'shakeOff', '抖掉雨水'], [1.6, 'watch', '看雨滴滑过伞沿'], [3.25, 'warmCozy', '在伞下歇一会儿']],
+  lanterns: [[0, 'watch', '看河灯漂过'], [1.2, 'paw', '碰一碰灯影', 659], [2, 'wish', '默默许愿'], [4.5, 'admire', '目送河灯远去']],
+  kitchen: [[0, 'sniff', '闻到焙茶香'], [1.25, 'warmCozy', '靠着暖炉打盹'], [4, 'stretch', '伸个懒腰']],
+  stall: [[0, 'sitSniff', '桂花香飘过来了'], [1.8, 'begSit', '讨一块桂花糕'], [3.65, 'bowGreet', '向摊主道谢']],
+  gate: [[0, 'watch', '留心巷子里的脚步声'], [1.6, 'bowGreet', '向来客问好'], [3.25, 'paw', '挥挥爪']],
+  scroll: [[0, 'watch', '打量画卷'], [1.35, 'admire', '仰头看山色'], [3.5, 'bowGreet', '向画中人行礼']],
+  holo: [[0, 'scanHolo', '扫描光幕'], [1.85, 'pawSwipe', '拨动光点', 988], [3.7, 'watch', '追着光点看']],
+  alley: [[0, 'readBook', '读一读屏幕'], [1.6, 'typeCode', '敲几下键盘'], [4, 'celebrate', '完成啦', 784]],
+  sanctuary: [[0, 'watch', '追着星轨看'], [1.65, 'wish', '许个小愿', 784], [3.65, 'admire', '仰望星空']]
+};
 
 export class RoomPlay {
   constructor(pet) {
@@ -1277,18 +1302,6 @@ export class RoomPlay {
       this.openGuqinModal();
       return true;
     }
-    if (propKey === 'lionWest' || propKey === 'lionEast') {
-      secret.triggerLion(propKey === 'lionWest' ? 'west' : 'east');
-      this.audio.tone(220, .35, .15);
-      this._schedule(() => this.audio.tone(329.63, .38, .14), 120);
-      pet.stats.affection = Math.min(100, pet.stats.affection + 2);
-      this.startTrick(propKey === 'lionWest' ? 'begSit' : 'playBow', false);
-      pet.toast(propKey === 'lionWest'
-        ? '轻抚西侧雄狮绣球，小狗乖巧作揖纳福！'
-        : '东侧雌狮携幼狮温顺致意，小狗俯身邀玩啦！');
-      pet.save();
-      return true;
-    }
     if (propKey === 'vending') {
       this.openVendingModal();
       return true;
@@ -1330,13 +1343,15 @@ export class RoomPlay {
       ['gachapon', 8.58, -5.92, 2.1],
       ['windChime', -4.0, -5.1, 2.2],
       ['guqin', -8.92, -12.36, 2.1],
-      ['lionWest', -4.35, 8.25, 2.2],
-      ['lionEast', .85, 8.25, 2.2],
       ['vending', 7.0, 5.2, 2.1]
     ];
     for (const [key, x, z, maxD] of propCoords) {
       const d = Math.hypot(pos.x - x, pos.z - z);
       if (d < maxD) consider(d, () => this.interactSecretProp(key));
+    }
+    for (const item of this.items) {
+      const d = Math.hypot(pos.x - item.focus.x, pos.z - item.focus.z);
+      if (d < 1.7 && item.id !== 'tea' && item.id !== 'sanctuary') consider(d, () => this.visit(item.id));
     }
     if (best) {
       best.run();
@@ -1405,6 +1420,7 @@ export class RoomPlay {
     }
     if (action === 'progress-cta') {
       const actId = this.active?.id;
+      if (this.active?.respond) { this.ringBell(); return true; }
       if (actId === 'tea') this.openTeaCeremonyModal();
       else if (actId === 'study') this.openGuqinModal();
       else if (actId === 'lanterns') this.openWishLanternModal();
@@ -1453,7 +1469,17 @@ export class RoomPlay {
     this.tooltip.hidden = true;
   }
 
+  ringBell() {
+    if (this.pet.state !== 'interact' || !this.active?.respond || this.pet.time - this.rangAt < .65) return;
+    this.rangAt = this.pet.time;
+    this.audio.tone(this.active.side > 0 ? 698 : 880, .48, .15);
+  }
+
   visit(id, automatic = false) {
+    if (this.active?.id === id && this.active.respond && this.pet.state === 'interact') {
+      this.ringBell();
+      return;
+    }
     const item = this.items.find(entry => entry.id === id);
     if (!item) return;
     if (!automatic) this.pet.markUserControl();
@@ -1471,6 +1497,8 @@ export class RoomPlay {
     if (item.unlockAudio && !automatic && !this.audio.enabled) this.audio.setEnabled(true);
     this.interrupt(() => {
       this.active = item;
+      this.phase = null;
+      this.rangAt = -Infinity;
       this.startedWalking = this.pet.time;
       this.automatic = automatic;
       this.pet.target.copy(item.approach);
@@ -1716,24 +1744,25 @@ export class RoomPlay {
       handled = true;
       const tr = this.perchTransfer;
       const elapsed = pet.time - tr.start;
-      const tCrouch = tr.enter ? .18 : .14;
-      const tFlight = tr.enter ? .44 : .40;
-      const tLand = .16;
+      const tCrouch = tr.enter ? .26 : .83;
+      const tFlight = tr.enter ? .5 : .46;
+      const tLand = .23;
       const total = tCrouch + tFlight + tLand;
 
       const travelYaw = Math.atan2(tr.to.x - tr.from.x, tr.to.z - tr.from.z);
       const targetYaw = tr.enter ? tr.faceYaw : travelYaw;
       const turn = Math.atan2(Math.sin(targetYaw - tr.angle), Math.cos(targetYaw - tr.angle));
       const oldAngle = pet.cat.root.rotation.y;
-      pet.cat.root.rotation.y = tr.angle + turn * smooth(Math.min(1, elapsed / (tCrouch + tFlight * .85)));
+      pet.cat.root.rotation.y = tr.angle + turn * smooth(Math.min(1, elapsed / (tr.enter ? .25 : .67)));
       pet.turnSpeed = dt > 0 ? (pet.cat.root.rotation.y - oldAngle) / dt : 0;
 
       if (elapsed < tCrouch) {
         position.copy(tr.from);
-        pose = elapsed < tCrouch * .30 ? 'idle' : 'crouch';
+        pose = elapsed < tCrouch - .18 ? 'idle' : 'crouch';
       } else if (elapsed < tCrouch + tFlight) {
         jumpProgress = THREE.MathUtils.clamp((elapsed - tCrouch) / tFlight, 0, 1);
-        const hEase = jumpProgress * (1.10 - .10 * jumpProgress);
+        // Rise clear of the seat before reaching forward. Reverse the path on descent.
+        const hEase = tr.enter ? jumpProgress ** 1.68 : 1 - (1 - jumpProgress) ** 1.68;
         position.x = THREE.MathUtils.lerp(tr.from.x, tr.to.x, hEase);
         position.z = THREE.MathUtils.lerp(tr.from.z, tr.to.z, hEase);
         const arcH = Math.max(.22, Math.abs(tr.to.y - tr.from.y) * .55 + .18);
@@ -1778,33 +1807,33 @@ export class RoomPlay {
       handled = true;
       const transfer = this.transfer;
       const elapsed = pet.time - transfer.start;
-      const tCrouch = transfer.enter ? .26 : .30;
-      const tFlight = transfer.enter ? .52 : .48;
-      const tLand = .22;
+      const tCrouch = transfer.enter ? .38 : .47;
+      const tFlight = transfer.enter ? .54 : .49;
+      const tLand = .32;
       const total = tCrouch + tFlight + tLand;
 
       const direction = Math.atan2(transfer.to.x - transfer.from.x, transfer.to.z - transfer.from.z);
       const turn = Math.atan2(Math.sin(direction - transfer.angle), Math.cos(direction - transfer.angle));
       const oldAngle = pet.cat.root.rotation.y;
-      pet.cat.root.rotation.y = transfer.angle + turn * smooth(Math.min(1, elapsed / (tCrouch + .08)));
+      pet.cat.root.rotation.y = transfer.angle + turn * smooth(Math.min(1, elapsed / (tCrouch - .12)));
       pet.turnSpeed = dt > 0 ? (pet.cat.root.rotation.y - oldAngle) / dt : 0;
 
       if (elapsed < tCrouch) {
         position.copy(transfer.from);
-        pose = elapsed < tCrouch * .32 ? 'idle' : 'crouch';
+        pose = elapsed < tCrouch - .21 ? 'idle' : 'crouch';
       } else if (elapsed < tCrouch + tFlight) {
         jumpProgress = THREE.MathUtils.clamp((elapsed - tCrouch) / tFlight, 0, 1);
-        const hEase = jumpProgress * (1.12 - .12 * jumpProgress);
+        const hEase = THREE.MathUtils.lerp(jumpProgress, smooth(jumpProgress), .35);
         position.x = THREE.MathUtils.lerp(transfer.from.x, transfer.to.x, hEase);
         position.z = THREE.MathUtils.lerp(transfer.from.z, transfer.to.z, hEase);
-        const arcH = transfer.enter ? .34 : .22;
+        const arcH = transfer.enter ? .29 : .245;
         position.y = THREE.MathUtils.lerp(transfer.from.y, transfer.to.y, jumpProgress)
           + 4 * arcH * jumpProgress * (1 - jumpProgress);
         pose = 'jump';
       } else {
         position.copy(transfer.to);
         jumpProgress = 1;
-        pose = 'land';
+        pose = elapsed < tCrouch + tFlight + .13 ? 'land' : 'idle';
       }
 
       if (elapsed >= total) {
@@ -1813,10 +1842,10 @@ export class RoomPlay {
         this.transfer = null;
         pet.pathTarget = null;
         if (this.onBed) {
-          this.restPhase = this.queued ? 'wake' : 'settle';
+          this.restPhase = 'settle';
           this.restStart = pet.time;
           this.restAngle = pet.cat.root.rotation.y;
-          pet.setState(this.queued ? 'waking' : 'settling');
+          pet.setState('settling');
         } else {
           this.active = null;
           this.props.stop();
@@ -1832,17 +1861,19 @@ export class RoomPlay {
       handled = true;
       const elapsed = pet.time - this.restStart;
       if (this.restPhase === 'wake') {
-        pose = elapsed < .4 ? 'idle' : 'stretch';
-        if (elapsed >= 1.15) this.beginTransfer(false);
+        pose = elapsed < .48 ? 'idle' : elapsed < 1.18 ? 'stretch' : 'idle';
+        if (elapsed >= 1.48) this.beginTransfer(false);
       } else if (this.restPhase === 'settle') {
         const bed = this.items.find(item => item.id === 'bed');
-        const targetYaw = .25;
+        const targetYaw = .61;
         const turn = Math.atan2(Math.sin(targetYaw - this.restAngle), Math.cos(targetYaw - this.restAngle));
         const previous = pet.cat.root.rotation.y;
-        pet.cat.root.rotation.y = this.restAngle + turn * smooth(Math.min(1, elapsed / .95));
+        pet.cat.root.rotation.y = this.restAngle + turn * smooth(Math.min(1, elapsed / 1.24));
         pet.turnSpeed = dt > 0 ? (pet.cat.root.rotation.y - previous) / dt : 0;
-        pose = elapsed < 1.0 ? 'idle' : 'sleep';
-        if (elapsed >= 1.85) {
+        pose = elapsed < 1.24 ? 'idle' : elapsed < 1.83 ? 'sniff' : 'sleep';
+        if (this.queued && elapsed >= 1.24) {
+          this.beginTransfer(false);
+        } else if (elapsed >= 3.28) {
           this.restPhase = 'sleep';
           pet.turnSpeed = 0;
           pet.setState('sleep');
@@ -1942,9 +1973,20 @@ export class RoomPlay {
       }
     } else if (pet.state === 'interact' && this.active) {
       handled = true;
-      pose = this.active.pose;
+      const { id, respond } = this.active;
+      const age = pet.time - this.started;
+      const phase = SCENES[id]?.findLast(step => age >= step[0]);
+      if (phase && phase !== this.phase) {
+        this.phase = phase;
+        if (phase[3]) this.audio.tone(phase[3], .33, .11);
+        if (id === 'tea' && phase[1] === 'sipTea' && !pet.reduced) pet.world.secret.triggerTeaCeremonyFx();
+        if (id === 'sanctuary' && phase[1] === 'wish' && !pet.reduced) pet.world.secret.triggerArmillary();
+      }
+      const ringAge = pet.time - this.rangAt;
+      respond?.(age, pet.reduced, ringAge);
+      pose = respond && ringAge < .85 ? 'watch' : phase?.[1] || this.active.pose;
       speed = this.onPerch ? 0 : pet.moveTo(null, dt, 0);
-      if (this.active.id === 'puddle' && !pet.reduced && pet.time > (this.nextPuddleSplash || 0)) {
+      if (id === 'puddle' && (pose === 'pawSplash' || pose === 'splashJump') && !pet.reduced && pet.time > (this.nextPuddleSplash || 0)) {
         this.nextPuddleSplash = pet.time + .46;
         pet.world.spawnFootSplash(
           position.x + (Math.random() - .5) * .36,
@@ -1995,7 +2037,7 @@ export class RoomPlay {
     const showProgress = handled && !this.hasOpenModal();
     this.progress.hidden = !showProgress;
     if (showProgress) {
-      this.progress.querySelector('span').textContent = this.perchTransfer
+      const phaseLabel = this.perchTransfer
         ? (this.perchTransfer.enter ? `轻盈跃上 · ${this.perchTransfer.item.label}` : '轻轻跳下来啦')
         : this.transfer
         ? (this.transfer.enter ? '轻盈跃上刺绣软榻' : '轻轻跳下软榻，马上来')
@@ -2009,10 +2051,14 @@ export class RoomPlay {
               ? '正在庭院寻星'
               : pet.state === 'visit'
                 ? `前往 · ${this.active?.label}`
-                : this.active?.label || '';
+                : this.phase?.[2] || this.active?.label || '';
+      const labelEl = this.progress.querySelector('span');
+      if (labelEl.textContent !== phaseLabel) labelEl.textContent = phaseLabel;
       const ctaBtn = this.progress.querySelector('.cl-pet-progress-cta');
       if (ctaBtn) {
-        const ctaLabel = pet.state === 'interact' && this.active?.id === 'tea'
+        const ctaLabel = pet.state === 'interact' && this.active?.respond
+          ? '摇铃'
+          : pet.state === 'interact' && this.active?.id === 'tea'
           ? '开启茶道'
           : pet.state === 'interact' && this.active?.id === 'study'
             ? '抚七弦琴'
@@ -2020,7 +2066,7 @@ export class RoomPlay {
               ? '放孔明灯'
               : '';
         ctaBtn.hidden = !ctaLabel;
-        if (ctaLabel) ctaBtn.textContent = ctaLabel;
+        if (ctaLabel && ctaBtn.textContent !== ctaLabel) ctaBtn.textContent = ctaLabel;
       }
       this.progress.querySelector('i').style.width = (
         pet.state === 'interact' ? Math.min(100, (pet.time - this.started) / this.active.duration * 100) : 100

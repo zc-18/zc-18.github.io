@@ -723,7 +723,7 @@ export function blogBoardTex(room = 'east') {
     ctx.textAlign = 'right';
     ctx.fillStyle = isEast ? '#7df2ff' : '#e6be6c';
     ctx.font = `bold 20px ${FONT_HEI}`;
-    ctx.fillText('zc-18.github.io  //  持续更新中', w - 64, h - 50);
+    ctx.fillText('zichuan.loc.cc  //  持续更新中', w - 64, h - 50);
   });
 }
 
@@ -1531,7 +1531,7 @@ export function blogWallTex(variant = 0) {
         kicker: 'XIAOCHUAN BLOG // 听雨写代码',
         title: 'Java 安全 · 反序列化笔记',
         tags: ['CC1~CC7 利用链', 'FastJson 绕过', 'Shiro-550 / CB', 'RMI & JNDI'],
-        footer: 'zc-18.github.io  ·  雨夜归档'
+        footer: 'zichuan.loc.cc  ·  雨夜归档'
       },
       {
         accent: '#ff8ad2',

@@ -5,6 +5,43 @@
  */
 (() => {
   document.addEventListener('click', (e) => {
+    const courtyard = e.target.closest('.about-wrap [data-open-courtyard]');
+    if (courtyard) {
+      const launcher = document.querySelector('.cl-pet-launch');
+      if (launcher) launcher.click();
+      return;
+    }
+    const trigger = e.target.closest('.about-wrap [aria-haspopup="dialog"]');
+    if (trigger) {
+      const dialog = document.getElementById(trigger.getAttribute('aria-controls'));
+      if (!dialog) return;
+      if (dialog.id === 'friend-modal') {
+        const image = document.querySelector('.about-wrap .avatar-img');
+        const quote = document.querySelector('.about-wrap .quote-text');
+        dialog.querySelector('textarea').value = [
+          '站名：十七.', '链接：https://zichuan.loc.cc/', '头像：' + image.src, '简介：' + quote.textContent
+        ].join('\n');
+        dialog.querySelector('[data-copy]').textContent = '复制资料';
+      }
+      dialog.showModal();
+      return;
+    }
+    const copy = e.target.closest('#friend-modal [data-copy]');
+    if (copy) {
+      const info = copy.closest('dialog').querySelector('textarea');
+      const select = () => {
+        info.select();
+        copy.textContent = '已选中，请手动复制';
+      };
+      if (!navigator.clipboard) select();
+      else navigator.clipboard.writeText(info.value).then(() => { copy.textContent = '已复制'; }, select);
+      return;
+    }
+    if (e.target.matches('.about-wrap dialog')) {
+      const box = e.target.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) e.target.close();
+      return;
+    }
     const head = e.target.closest('.claude-fold-head');
     if (!head) return;
     const fold = head.closest('.claude-fold');

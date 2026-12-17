@@ -211,9 +211,12 @@ export function createRainGlassMaterial() {
   });
 }
 
-export function createWaterSurfaceMaterial({ col = 0x0d2640, sky = 0x35507a, warm = 0xff9a50 } = {}) {
+export function createWaterSurfaceMaterial({ col = 0x0d2640, sky = 0x35507a, warm = 0xff9a50, opacity = 1 } = {}) {
   return new THREE.ShaderMaterial({
+    transparent: opacity < 1,
+    depthWrite: opacity === 1,
     uniforms: {
+      uOpacity: { value: opacity },
       uTime: courtyardUniforms.time,
       uRainMix: courtyardUniforms.rainMix,
       uCol: { value: new THREE.Color(col) },
@@ -232,7 +235,7 @@ export function createWaterSurfaceMaterial({ col = 0x0d2640, sky = 0x35507a, war
       varying vec3 vWPos;
       void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `
-      uniform float uTime, uRainMix; uniform vec3 uCol, uSky, uWarm; uniform vec4 uDrips[4];
+      uniform float uTime, uRainMix, uOpacity; uniform vec3 uCol, uSky, uWarm; uniform vec4 uDrips[4];
       varying vec3 vWPos;
       ${GLSL_COMMON}
       void main(){
@@ -251,7 +254,7 @@ export function createWaterSurfaceMaterial({ col = 0x0d2640, sky = 0x35507a, war
         vec3 col = mix(uCol, uSky, 0.2 + 0.55 * fres);
         col += uWarm * (0.06 + 0.22 * fres);
         col += vec3(0.75, 0.88, 1.0) * (rp.z * 0.05 + abs(ring) * 0.32);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, mix(uOpacity, 1.0, fres));
       }`
   });
 }

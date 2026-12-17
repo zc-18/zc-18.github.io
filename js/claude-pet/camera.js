@@ -399,6 +399,26 @@ export class RoomCamera {
     const p = pet.cat.root.position;
     const focus = item.focus || item.target;
     const dist = Math.hypot(p.x - focus.x, p.z - focus.z);
+    if (item.id === 'study' || item.id === 'bed') {
+      const bed = item.id === 'bed';
+      const transfer = pet.play.transfer || pet.play.perchTransfer;
+      const blend = 1 - THREE.MathUtils.smoothstep(dist, bed ? .62 : .96, 2.25);
+      const target = p.clone().lerp(focus, blend * (bed ? .075 : pet.mobile ? .14 : .32));
+      // Follow the two support planes through the jump, without bouncing at the apex.
+      const base = transfer
+        ? THREE.MathUtils.lerp(transfer.from.y, transfer.to.y, THREE.MathUtils.smoothstep(
+          Math.hypot(p.x - transfer.from.x, p.z - transfer.from.z), 0,
+          Math.hypot(transfer.to.x - transfer.from.x, transfer.to.z - transfer.from.z)))
+        : p.y;
+      target.y = base + .36 - (bed ? .106 * pet.cat.sleepBlend : .035 * blend);
+      return target;
+    }
+    if (item.respond || item.id === 'koi') {
+      const blend = 1 - THREE.MathUtils.smoothstep(dist, .85, 2.55);
+      const target = p.clone().lerp(focus, .53 * blend);
+      target.y = p.y + .34 + (item.respond ? .36 : 0) * blend;
+      return target;
+    }
     // While walking from far away, stay locked tightly on the puppy; gently share focus on arrival.
     const maxBlend = pet.followPet ? .16 : .34;
     const focusBlend = THREE.MathUtils.clamp(1 - (dist - 1.4) / 2.8, 0, maxBlend);
@@ -422,11 +442,13 @@ export class RoomCamera {
       return;
     }
     this.item = item;
+    this.approaching = Boolean(item.approach && pet.state === 'visit' &&
+      pet.cat.root.position.distanceTo(item.approach) > 1.65);
 
     let offset;
     if (item.cameraOffset) {
-      offset = item.cameraOffset.clone().multiplyScalar(pet.followPet ? .72 : 1.0);
-      if (pet.mobile) offset.multiplyScalar(1.1);
+      offset = item.cameraOffset.clone().multiplyScalar(pet.followPet && !item.respond ? .72 : 1.0);
+      if (pet.mobile) offset.multiplyScalar(item.id === 'study' ? 1.45 : item.id === 'bed' ? 1.32 : 1.1);
     } else {
       const focus = item.focus || item.target;
       const outward = (item.approach || item.preferred).clone().sub(focus).setY(0);
@@ -469,6 +491,11 @@ export class RoomCamera {
   update(dt) {
     const pet = this.pet;
     const controls = pet.controls;
+    // Restore the authored view after doorway avoidance, unless the visitor took control.
+    if (this.mode === 'activity' && this.approaching && this.item &&
+        (pet.state !== 'visit' || pet.cat.root.position.distanceTo(this.item.approach) <= 1.65)) {
+      this.frame(this.item);
+    }
     if (pet.followPet && !pet.skyView && !this.flight && this.mode !== 'activity') {
       this.mode = 'follow';
     }
@@ -510,7 +537,7 @@ export class RoomCamera {
 
       // Gentle indoor ceiling pitch assist when user zoomed high up before puppy walked indoors
       // (Adjusts polar angle phi ONLY, preserving orbit radius so apparent puppy size stays steady!)
-      if (this.mode === 'follow' && !this.dragging) {
+      if (!this.dragging && (this.mode === 'follow' || (this.mode === 'activity' && this.approaching))) {
         const roomKey = getCameraRoomKey(p.x, p.z);
         if (roomKey && roomKey !== 'sanctuary') {
           const room = ROOM_VOLUMES[roomKey];
@@ -775,6 +802,7 @@ export class RoomCamera {
             this._armDist = Math.min(this._armDist, res.roomLimitDist);
           }
         }
+        this._armDist = Math.min(this._armDist, res.safeDist);
         const scale = Math.min(1, this._armDist / res.dist);
         const nx = tgt.x + (this.rig.position.x - tgt.x) * scale;
         let ny = tgt.y + (this.rig.position.y - tgt.y) * scale;
@@ -805,6 +833,12 @@ export class RoomCamera {
       pet.camera.position.lerp(desiredPos, 1 - Math.exp(-dt * 18));
     } else {
       pet.camera.position.copy(desiredPos);
+    }
+    // Damping can cut a corner even when both endpoints are safe.
+    if (followConstrained && !snap && this.initialized && !pet.reduced) {
+      const camera = pet.camera.position;
+      const safe = computeSafeArmDistance(tgt, camera, pet.cat.root.position, pet.world?.doors);
+      if (safe.safeDist < safe.dist) camera.lerp(tgt, 1 - safe.safeDist / safe.dist);
     }
     pet.camera.lookAt(tgt);
     this.previous.copy(pet.camera.position);
