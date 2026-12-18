@@ -656,3 +656,675 @@
     transition: top 0.5s;
   }
 }
+
+/* ============================================================
+   §8 三页 Three.js 晴空琉璃美术馆 3D 交互展台（分类 / 标签 / 归档）
+   极光白纱画框 + 全出血沉浸视口 + 浮空展签与磨砂玻璃铭牌
+   ============================================================ */
+
+.cl3d-stage {
+  position: relative;
+  margin: 0 auto 30px;
+  border-radius: 22px;
+  border: 1px solid rgba(102, 184, 245, 0.28);
+  background:
+    radial-gradient(56% 52% at 50% 44%, rgba(255, 255, 255, 0.94) 0%, rgba(242, 250, 255, 0.62) 52%, rgba(214, 237, 255, 0.34) 100%),
+    radial-gradient(48% 54% at 12% 18%, rgba(128, 206, 255, 0.38) 0%, transparent 72%),
+    radial-gradient(50% 54% at 88% 80%, rgba(164, 192, 255, 0.34) 0%, transparent 72%),
+    radial-gradient(36% 40% at 82% 16%, rgba(120, 224, 238, 0.22) 0%, transparent 68%),
+    linear-gradient(150deg, rgba(239, 249, 255, 0.92) 0%, rgba(226, 243, 255, 0.84) 52%, rgba(240, 246, 255, 0.92) 100%);
+  backdrop-filter: blur(14px) saturate(1.18);
+  -webkit-backdrop-filter: blur(14px) saturate(1.18);
+  box-shadow:
+    0 20px 48px -14px rgba(45, 122, 188, 0.16),
+    0 2px 10px rgba(73, 177, 245, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42);
+  overflow: hidden;
+}
+
+/* 极细腻的天文图纸微点背景层，打破纯白单调感，增添展馆精密层次 */
+.cl3d-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(73, 177, 245, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 76% 68% at 50% 48%, rgba(0, 0, 0, 0.55) 0%, transparent 86%);
+  -webkit-mask-image: radial-gradient(ellipse 76% 68% at 50% 48%, rgba(0, 0, 0, 0.55) 0%, transparent 86%);
+}
+
+/* 首次访问的 AI 提示不盖住导览按钮，保留原有悬浮入口。 */
+body:has(.cl3d-stage.is-in-view) #ai-tip {
+  visibility: hidden;
+}
+
+.cl3d-stage[aria-busy] .cl3d-hud-top,
+.cl3d-stage[aria-busy] .cl3d-dock {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cl3d-stage[aria-busy] .cl3d-viewport::before {
+  content: '正在呈现空间装置…';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.9em;
+  color: rgba(58, 108, 146, 0.75);
+  letter-spacing: 0.12em;
+}
+
+.cl3d-stage[hidden] {
+  display: none;
+}
+
+.cl3d-stage[data-cl3d="categories"] {
+  max-width: 860px;
+}
+
+.cl3d-stage svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.85;
+}
+
+.cl3d-viewport {
+  position: relative;
+  width: 100%;
+  height: 432px;
+  isolation: isolate;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+
+.cl3d-viewport:active {
+  cursor: grabbing;
+}
+
+.cl3d-stage[data-cl3d="archives"] .cl3d-viewport {
+  height: 404px;
+}
+
+/* 必须覆盖 Butterfly 对 canvas:not(#ribbon-canvas) 的 4 秒淡入动画 */
+.cl3d-stage .cl3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+/* 顶部悬浮极简展签 HUD */
+.cl3d-hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.cl3d-placard {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  pointer-events: auto;
+}
+
+.cl3d-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(45, 138, 206, 0.78);
+  line-height: 1.3;
+}
+
+.cl3d-title {
+  font-family: var(--font-heading);
+  font-size: 1.08em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #1f3c56;
+  line-height: 1.35;
+}
+
+.cl3d-years {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(73, 177, 245, 0.2);
+  background: rgba(255, 255, 255, 0.66);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(56, 125, 182, 0.07);
+  pointer-events: auto;
+}
+
+.cl3d-year-pill {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #4f6f8a;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.cl3d-year-pill:hover {
+  color: #1c85ce;
+}
+
+.cl3d-year-pill[aria-pressed="true"] {
+  color: #fff;
+  background: linear-gradient(135deg, #3ea2f0 0%, #72c1fa 100%);
+  box-shadow: 0 3px 10px rgba(73, 177, 245, 0.28);
+}
+
+.cl3d-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  pointer-events: auto;
+}
+
+.cl3d-tool-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(73, 177, 245, 0.2);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #2f89c8;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(56, 125, 182, 0.07);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.cl3d-tool-btn[aria-pressed="true"] .cl3d-play,
+.cl3d-tool-btn[aria-pressed="false"] .cl3d-pause {
+  display: none;
+}
+
+.cl3d-stage button:focus-visible {
+  outline: 2px solid #2b92dc;
+  outline-offset: 2px;
+}
+
+.cl3d-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(73, 177, 245, 0.48);
+  color: #1577bd;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(73, 177, 245, 0.16);
+}
+
+/* 3D 投影轻盈玻璃标签 */
+.cl3d-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cl3d-tag-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 152px;
+  padding: 3.5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  box-shadow:
+    0 4px 14px rgba(45, 108, 165, 0.10),
+    0 0 0 1px rgba(73, 177, 245, 0.16);
+  color: #2d4c67;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  transition: opacity 0.22s ease, border-color 0.22s ease, color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.cl3d-tag-pill.is-active,
+.cl3d-tag-pill:hover {
+  border-color: rgba(73, 177, 245, 0.55);
+  background: rgba(255, 255, 255, 0.96);
+  color: #1374ba;
+  box-shadow:
+    0 8px 20px rgba(73, 177, 245, 0.22),
+    0 0 0 1px rgba(73, 177, 245, 0.35);
+}
+
+.cl3d-pill-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.cl3d-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cl3d-pill-num {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(73, 177, 245, 0.11);
+  color: #2c8cd1;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* 移动端专属横向滑选胶囊带（桌面端隐藏，移动端提供丝滑单手拇指快选） */
+.cl3d-mobile-rail {
+  display: none;
+}
+
+.cl3d-rail-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid rgba(73, 177, 245, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #3f5d78;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cl3d-rail-chip.is-active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #3ba0f0 0%, #70bffa 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(73, 177, 245, 0.28);
+}
+
+.cl3d-rail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.cl3d-rail-chip.is-active .cl3d-rail-dot {
+  background: #fff !important;
+}
+
+.cl3d-rail-num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+/* 底部悬浮磨砂玻璃信息铭牌（Floating Glass Dock） */
+.cl3d-dock {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow:
+    0 10px 28px -8px rgba(45, 108, 165, 0.14),
+    0 0 0 1px rgba(73, 177, 245, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: opacity 0.3s ease;
+}
+
+.cl3d-dock-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #49b1f5;
+  box-shadow: 0 0 0 4px rgba(73, 177, 245, 0.16);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.cl3d-dock-meta {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cl3d-dock-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cl3d-dock-title {
+  color: #1c3650;
+  font-family: var(--font-heading);
+  font-size: 0.97em;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl3d-dock-index {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(48, 134, 198, 0.78);
+}
+
+.cl3d-dock-sub {
+  color: #547088;
+  font-size: 0.83em;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl3d-dock-controls {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cl3d-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(73, 177, 245, 0.18);
+  background: rgba(240, 249, 255, 0.72);
+}
+
+.cl3d-nav-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #3688c4;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.cl3d-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1374ba;
+}
+
+.cl3d-nav-btn:active {
+  transform: scale(0.92);
+}
+
+.cl3d-dock-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(135deg, #3da2f0 0%, #71c0fa 100%);
+  gap: 7px;
+  box-shadow: 0 5px 15px rgba(73, 177, 245, 0.28);
+  font-family: var(--font-body);
+  font-size: 0.83em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.cl3d-dock-btn::after {
+  content: '';
+  width: 5.5px;
+  height: 5.5px;
+  border-block-start: 1.6px solid;
+  border-inline-end: 1.6px solid;
+  transform: rotate(45deg);
+  transition: transform 0.22s ease;
+}
+
+.cl3d-dock-btn:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 20px rgba(73, 177, 245, 0.38);
+  filter: brightness(1.03);
+}
+
+.cl3d-dock-btn:hover::after {
+  transform: translateX(2px) rotate(45deg);
+}
+
+@keyframes cl3d-focus-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(73, 177, 245, 0.45); }
+  50% { box-shadow: 0 0 0 8px rgba(73, 177, 245, 0.14); }
+  100% { box-shadow: 0 0 0 0 rgba(73, 177, 245, 0); }
+}
+
+.cl3d-pulse {
+  border-radius: 14px;
+  animation: cl3d-focus-pulse 1.2s ease;
+}
+
+@media (max-width: 768px) {
+  .cl3d-stage {
+    margin-bottom: 20px;
+    border-radius: 18px;
+  }
+
+  .cl3d-viewport,
+  .cl3d-stage[data-cl3d="archives"] .cl3d-viewport {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cl3d-stage .cl3d-canvas {
+    height: 248px;
+  }
+
+  .cl3d-stage[data-cl3d="archives"] .cl3d-canvas {
+    height: 224px;
+  }
+
+  /* 手机端保持 3D 画面极致清爽不挡眼，导航交给下方横向滑选带 */
+  .cl3d-labels {
+    bottom: auto;
+    height: 248px;
+  }
+
+  .cl3d-stage[data-cl3d="archives"] .cl3d-labels {
+    height: 224px;
+  }
+
+  .cl3d-hud-top {
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 10px 11px 0;
+    gap: 6px;
+  }
+
+  .cl3d-placard {
+    min-width: 0;
+  }
+
+  .cl3d-eyebrow {
+    font-size: 8.5px;
+    letter-spacing: 0.16em;
+  }
+
+  .cl3d-title {
+    font-size: 0.94em;
+    white-space: nowrap;
+  }
+
+  .cl3d-years {
+    margin-left: auto;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .cl3d-year-pill {
+    padding: 3px 8px;
+    font-size: 0.74em;
+  }
+
+  .cl3d-stage[data-cl3d="archives"] .cl3d-tools {
+    margin-left: 0;
+  }
+
+  .cl3d-tool-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .cl3d-tool-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  /* 手机端横向滑选快选胶囊带：单手拇指一滑即切，丝滑不霸屏 */
+  .cl3d-mobile-rail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .cl3d-mobile-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cl3d-dock {
+    position: static;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 9px;
+    margin: 0 10px 10px;
+    padding: 9px 10px 9px 12px;
+    border-radius: 13px;
+  }
+
+  .cl3d-dock-dot {
+    width: 8px;
+    height: 8px;
+    box-shadow: 0 0 0 3px rgba(73, 177, 245, 0.16);
+  }
+
+  .cl3d-dock-title {
+    font-size: 0.9em;
+  }
+
+  .cl3d-dock-index {
+    font-size: 0.68em;
+  }
+
+  .cl3d-dock-sub {
+    font-size: 0.76em;
+  }
+
+  /* 手机端隐藏重复的小箭头，保留右侧精巧主操作胶囊 */
+  .cl3d-nav-group {
+    display: none;
+  }
+
+  .cl3d-dock-controls {
+    width: auto;
+  }
+
+  .cl3d-dock-btn {
+    min-height: 32px;
+    padding: 5px 13px;
+    font-size: 0.78em;
+    gap: 5px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 360px) {
+  .cl3d-dock-index {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl3d-stage button,
+  .cl3d-tag-pill {
+    transition: none;
+  }
+
+  .cl3d-pulse {
+    animation: none;
+  }
+}

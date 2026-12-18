@@ -313,3 +313,44 @@
   setInterval(tick, 1000);
   document.addEventListener('pjax:complete', tick);
 })();
+
+// 只在有导览的页面预留画布空间。异步导入期间的 PJAX 换页会使旧请求失效。
+(() => {
+  let visit = 0;
+  let current = null;
+
+  function leave() {
+    visit++;
+    current?.dispose();
+    current = null;
+  }
+
+  async function mount() {
+    leave();
+    const stage = document.querySelector('[data-cl3d]');
+    if (!stage) return;
+    const id = visit;
+    stage.hidden = false;
+    stage.inert = true;
+    stage.setAttribute('aria-busy', 'true');
+    try {
+      const { loadGuide } = await import('/js/claude-pages-3d.js');
+      const build = await loadGuide(stage.dataset.cl3d);
+      if (visit !== id || !stage.isConnected) return;
+      current = build(stage);
+      stage.hidden = !current;
+    } catch (error) {
+      stage.hidden = true;
+      console.warn('3D 导览暂不可用，可继续使用下方列表。', error);
+    } finally {
+      if (visit === id) {
+        stage.inert = false;
+        stage.removeAttribute('aria-busy');
+      }
+    }
+  }
+
+  document.addEventListener('pjax:send', leave);
+  document.addEventListener('pjax:complete', mount);
+  mount();
+})();

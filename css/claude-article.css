@@ -565,6 +565,188 @@
 }
 
 /* ============================================================
+   10b. 侧栏最新文章 — 轻盈连贯标题 + 智能防单字断行 + 冰雾悬停质感
+   覆盖 aside.styl 的 word-break: break-all 与 -webkit-line-clamp: 2,
+   保留自然完整的一体标题,不拆双色眉标、不截省略号,并彻底消除单字落行。
+   ============================================================ */
+#aside-content .card-recent-post .aside-list {
+  container-type: inline-size;
+  margin-top: 6px;
+}
+
+#aside-content .card-recent-post .aside-list > .aside-list-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 9px;
+  margin: 0 -9px;
+  border-bottom: 0;
+  border-radius: 11px;
+  transition: background-color 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#aside-content .card-recent-post .aside-list > .aside-list-item:first-child {
+  padding-top: 8px;
+}
+
+#aside-content .card-recent-post .aside-list > .aside-list-item:last-child {
+  padding-bottom: 8px;
+}
+
+/* 极淡天蓝渐隐发丝分隔线，替代发硬实线/灰虚线 */
+#aside-content .card-recent-post .aside-list > .aside-list-item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(73, 177, 245, 0.16) 14%,
+    rgba(73, 177, 245, 0.16) 86%,
+    transparent 100%
+  );
+  transition: opacity 0.2s ease;
+}
+
+/* 左侧隐约天蓝流光竖丝（仅悬停浮现） */
+#aside-content .card-recent-post .aside-list > .aside-list-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 2.5px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #49b1f5, #7cc8fb);
+  opacity: 0;
+  transform: scaleY(0.5);
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#aside-content .card-recent-post .aside-list > .aside-list-item:hover {
+  background: rgba(73, 177, 245, 0.085);
+}
+
+#aside-content .card-recent-post .aside-list > .aside-list-item:hover::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+#aside-content .card-recent-post .aside-list > .aside-list-item:hover::after {
+  opacity: 0;
+}
+
+#aside-content .card-recent-post .aside-list-item .thumbnail {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(45, 90, 140, 0.11);
+}
+
+#aside-content .card-recent-post .aside-list-item .thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#aside-content .card-recent-post .aside-list-item:hover .thumbnail img {
+  transform: scale(1.07);
+}
+
+#aside-content .card-recent-post .aside-list-item .content {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+#aside-content .card-recent-post .aside-list-item .content > .title {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  text-overflow: clip;
+  word-break: normal;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+  font-family: var(--font-heading);
+  font-size: 0.93em;
+  font-weight: 500;
+  line-height: 1.48;
+  letter-spacing: 0.01em;
+  color: var(--blog-heading);
+  transition: color 0.22s ease;
+}
+
+#aside-content .card-recent-post .aside-list-item:hover .content > .title,
+#aside-content .card-recent-post .aside-list-item .content > .title:focus-visible {
+  color: #1f86cf;
+}
+
+#aside-content .card-recent-post .cl-recent-keep {
+  white-space: nowrap;
+}
+
+#aside-content .card-recent-post .cl-recent-dash {
+  margin: 0 1px;
+  color: rgba(73, 177, 245, 0.72);
+  font-weight: 400;
+}
+
+#aside-content .card-recent-post .aside-list-item .content > time {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.76em;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(84, 108, 134, 0.74);
+}
+
+#aside-content .card-recent-post .aside-list-item .content > time::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(73, 177, 245, 0.55);
+}
+
+@media (min-width: 901px) and (max-width: 1080px) {
+  #aside-content .card-recent-post {
+    padding-inline: 16px;
+  }
+}
+
+@container (max-width: 215px) {
+  #aside-content .card-recent-post .aside-list > .aside-list-item {
+    gap: 9px;
+    padding: 7px 7px;
+    margin: 0 -7px;
+  }
+  #aside-content .card-recent-post .aside-list-item .thumbnail {
+    width: 46px;
+    height: 46px;
+    border-radius: 9px;
+  }
+  #aside-content .card-recent-post .aside-list-item .content > .title {
+    font-size: 0.88em;
+    line-height: 1.44;
+  }
+}
+
+/* ============================================================
    11. 侧栏标签卡 — 等宽网格彩虹胶囊(淡彩渐变版)
    模板(widget/card_tags.pug)按标签名哈希注入 tag-c0..7 槽位类,
    专属色跟名字走、重建/排名变化不漂移。
